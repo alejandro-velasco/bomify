@@ -10,9 +10,9 @@ import (
 	"golang.org/x/sync/errgroup"
 	"oras.land/oras-go/v2/registry/remote"
 
-	"github.com/platform-tooling/bomify/internal/auth"
 	"github.com/platform-tooling/bomify/internal/build"
 	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/oci/repository"
 	"github.com/platform-tooling/bomify/internal/plugin"
 	"github.com/platform-tooling/bomify/internal/sbom"
 	"github.com/platform-tooling/bomify/internal/sliceutil"
@@ -74,31 +74,10 @@ func resolvePlugin(component cdx.Component, log *slog.Logger) (kind, path string
 	return kind, path, nil
 }
 
-// newRepository builds a remote.Repository for ref, authenticating with
-// whatever credentials internal/auth has for its registry. A registry with
-// no stored credentials is accessed anonymously.
+// newRepository builds a remote.Repository for ref with bomify's registry
+// credentials (see repository.New).
 func newRepository(ref string) (*remote.Repository, error) {
-	repo, err := remote.NewRepository(ref)
-	if err != nil {
-		return nil, fmt.Errorf("parse reference %s: %w", ref, err)
-	}
-
-	client, err := auth.Client()
-	if err != nil {
-		return nil, err
-	}
-	repo.Client = client
-	// Only consulted when the registry lacks the Referrers API (e.g.
-	// ghcr.io) and oras falls back to the referrers tag schema — where
-	// the registry supports it, oras keeps no client-side index and this
-	// is a no-op. In the fallback, pushing a signature retags the
-	// sha256-<digest> index, and oras would then DELETE the superseded
-	// one, which many such registries reject (ghcr.io: 405), failing the
-	// push even though the new index is already in place. Leave the old,
-	// now-untagged index for the registry's own garbage collection.
-	repo.SkipReferrersGC = true
-
-	return repo, nil
+	return repository.New(ref)
 }
 
 // resolvedDataDir mirrors root.go's PersistentPreRunE default, which

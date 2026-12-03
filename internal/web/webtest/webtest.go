@@ -1,0 +1,132 @@
+// Package webtest pushes bomify packages into an OCI image layout, for
+// the tests of bomify serve's web UI.
+package webtest
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	cdx "github.com/CycloneDX/cyclonedx-go"
+	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
+	"oras.land/oras-go/v2/content/oci"
+
+	"github.com/platform-tooling/bomify/internal/build"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/oci/push"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
+)
+
+// Repository is the repository packages are pushed as, though they're
+// tagged in the store by tag alone, as a registry lists them.
+const Repository = "registry.example.com/team/app"
+
+// Package describes a package to push.
+type Package struct {
+	// Name and Version are the SBOM's metadata.component.
+	Name    string
+	Version string
+	// Timestamp is the SBOM's metadata.timestamp, which push records as
+	// the package's creation time, or "" for none.
+	Timestamp string
+	// Components each get one file, named after the component.
+	Components []cdx.Component
+}
+
+// NewStore returns an empty OCI image layout to push packages into.
+func NewStore(t testing.TB) *oci.Store {
+	t.Helper()
+	store, err := oci.New(t.TempDir())
+	if err != nil {
+		t.Fatalf("new oci store: %v", err)
+	}
+	return store
+}
+
+// Generic returns a generic component, as a package of plain files has.
+func Generic(name, version string) cdx.Component {
+	component := cdx.Component{
+		Type:       cdx.ComponentTypeFile,
+		Name:       name,
+		Version:    version,
+		PackageURL: "pkg:generic/" + name + "@" + version,
+	}
+	return component
+}
+
+// Push records pkg as `bomify build` would and pushes it into store as
+// `bomify push` would, tagged tag, returning its index's descriptor.
+func Push(t testing.TB, store *oci.Store, tag string, pkg Package) ocispec.Descriptor {
+	t.Helper()
+	ctx := context.Background()
+
+	sourceDir := t.TempDir()
+	for _, component := range pkg.Components {
+		componentDir := layout.ComponentLayer(sourceDir, component.PackageURL)
+		if err := os.MkdirAll(componentDir, 0o755); err != nil {
+			t.Fatalf("mkdir %s: %v", componentDir, err)
+		}
+		file := filepath.Join(componentDir, component.Name+".txt")
+		if err := os.WriteFile(file, []byte(component.Name+" content"), 0o644); err != nil {
+			t.Fatalf("write %s: %v", file, err)
+		}
+	}
+
+	sbomPath := writeSBOM(t, pkg)
+	sbomHash, _, err := build.RecordManifest(sourceDir, sbomPath)
+	if err != nil {
+		t.Fatalf("RecordManifest: %v", err)
+	}
+	ref := Repository + ":" + tag
+	if err := build.UpdateRepositories(sourceDir, []string{ref}, sbomHash); err != nil {
+		t.Fatalf("UpdateRepositories: %v", err)
+	}
+	opts := transfer.Options{
+		Concurrency: 1,
+	}
+	if _, err := push.Push(ctx, store, ref, sourceDir, opts); err != nil {
+		t.Fatalf("Push: %v", err)
+	}
+
+	// Push tagged the full reference; a registry lists the tag alone.
+	desc, err := store.Resolve(ctx, ref)
+	if err != nil {
+		t.Fatalf("resolve %s: %v", ref, err)
+	}
+	if err := store.Tag(ctx, desc, tag); err != nil {
+		t.Fatalf("tag %s: %v", tag, err)
+	}
+	if err := store.Untag(ctx, ref); err != nil {
+		t.Fatalf("untag %s: %v", ref, err)
+	}
+	return desc
+}
+
+// writeSBOM writes pkg's SBOM, returning its path.
+func writeSBOM(t testing.TB, pkg Package) string {
+	t.Helper()
+	metadata := cdx.Metadata{
+		Timestamp: pkg.Timestamp,
+		Component: &cdx.Component{
+			Type:       cdx.ComponentTypeApplication,
+			Name:       pkg.Name,
+			Version:    pkg.Version,
+			PackageURL: "pkg:generic/" + pkg.Name + "@" + pkg.Version,
+			BOMRef:     "pkg:generic/" + pkg.Name + "@" + pkg.Version,
+		},
+	}
+	bom := cdx.NewBOM()
+	bom.Metadata = &metadata
+	bom.Components = &pkg.Components
+	sbom, err := json.Marshal(bom)
+	if err != nil {
+		t.Fatalf("marshal sbom: %v", err)
+	}
+	path := filepath.Join(t.TempDir(), "sbom.cdx.json")
+	if err := os.WriteFile(path, sbom, 0o644); err != nil {
+		t.Fatalf("write sbom: %v", err)
+	}
+	return path
+}
