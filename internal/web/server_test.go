@@ -28,7 +28,8 @@ func newTestServer(t *testing.T) (*httptest.Server, string) {
 		Components: []cdx.Component{webtest.Generic("tool", "1")},
 	}
 	desc := webtest.Push(t, store, "1.0", pkg)
-	open := func(string) (catalog.Repository, error) { return store, nil }
+	registry := webtest.Registry{Store: store}
+	open := func(string) (catalog.Repository, error) { return registry, nil }
 	return startServer(t, open), desc.Digest.Encoded()
 }
 
@@ -45,10 +46,17 @@ func startServer(t *testing.T, open catalog.Opener) *httptest.Server {
 	return httpServer
 }
 
-// get fetches path from server, returning its status, headers, and body.
+// noRedirects is a client that returns a redirect rather than following
+// it.
+var noRedirects = &http.Client{
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
+// get fetches path from server, without following a redirect, returning
+// its status, headers, and body.
 func get(t *testing.T, server *httptest.Server, path string) (int, http.Header, string) {
 	t.Helper()
-	response, err := http.Get(server.URL + path)
+	response, err := noRedirects.Get(server.URL + path)
 	if err != nil {
 		t.Fatalf("GET %s: %v", path, err)
 	}
@@ -76,10 +84,45 @@ func TestRoutes(t *testing.T) {
 			wantContent: []string{`href="/r/registry.example.com/team/app"`, "Experimental"},
 		},
 		{
-			path:        "/r/" + webtest.Repository,
-			wantStatus:  http.StatusOK,
+			path:       "/r/" + webtest.Repository,
+			wantStatus: http.StatusOK,
+			wantType:   "text/html",
+			wantContent: []string{
+				`<a href="/p/registry.example.com/team/app@sha256:` + digest + `">1.0</a>`,
+				digest[:shortDigestLength],
+				"2026-03-04 05:06 UTC",
+			},
+		},
+		{
+			path:       "/p/" + webtest.Repository + "@sha256:" + digest,
+			wantStatus: http.StatusOK,
+			wantType:   "text/html",
+			wantContent: []string{
+				"<title>app 1.0 · bomify</title>",
+				"sha256:" + digest,
+				"2026-03-04 05:06 UTC",
+				"bomify pull registry.example.com/team/app@sha256:" + digest,
+				`<td title="pkg:generic/tool@1">tool</td>`,
+				"oras pull registry.example.com/team/app/generic/tool@sha256:",
+			},
+		},
+		{
+			path:        "/p/" + webtest.Repository + "@sha256:" + strings.Repeat("0", 64),
+			wantStatus:  http.StatusNotFound,
 			wantType:    "text/html",
-			wantContent: []string{"<td>1.0</td>", digest[:shortDigestLength], "2026-03-04 05:06 UTC"},
+			wantContent: []string{"not found"},
+		},
+		{
+			path:        "/p/registry.example.com/someone/else:1.0",
+			wantStatus:  http.StatusNotFound,
+			wantType:    "text/html",
+			wantContent: []string{"isn&#39;t a repository this server serves"},
+		},
+		{
+			path:        "/p/" + webtest.Repository,
+			wantStatus:  http.StatusBadRequest,
+			wantType:    "text/html",
+			wantContent: []string{"names no tag or digest"},
 		},
 		{
 			path:        "/r/registry.example.com/someone/else",
@@ -114,6 +157,30 @@ func TestRoutes(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestATagRedirectsToItsPackage(t *testing.T) {
+	server, digest := newTestServer(t)
+
+	status, header, _ := get(t, server, "/p/"+webtest.Repository+":1.0")
+
+	if status != http.StatusFound {
+		t.Errorf("status = %d, want %d", status, http.StatusFound)
+	}
+	want := "/p/" + webtest.Repository + "@sha256:" + digest
+	if location := header.Get("Location"); location != want {
+		t.Errorf("Location = %q, want %q", location, want)
+	}
+}
+
+func TestAMissingTagIsNotFound(t *testing.T) {
+	server, _ := newTestServer(t)
+
+	status, _, _ := get(t, server, "/p/"+webtest.Repository+":9.9")
+
+	if status != http.StatusNotFound {
+		t.Errorf("status = %d, want %d", status, http.StatusNotFound)
 	}
 }
 

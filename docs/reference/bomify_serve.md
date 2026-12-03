@@ -9,7 +9,8 @@ release, without a major version.
 
 Serve runs a read-only web server for browsing the packages in the
 repositories --repository names, and only those: it lists each
-repository's packages, by tag, newest first. It reads registries with
+repository's packages, by tag, newest first, and shows each package's
+components, with the commands that pull them. It reads registries with
 the data directory's credentials ("bomify login"), and needs no login of
 its own, so serve it only where its audience can reach it.
 

@@ -10,7 +10,7 @@
   </thead>
   <tbody>
 {{range .Tags}}    <tr>
-      <td>{{.Name}}</td>
+      <td>{{if or .Err (not .Digest)}}{{.Name}}{{else}}<a href="/p/{{$.Repository}}@{{.Digest}}">{{.Name}}</a>{{end}}</td>
       <td><code title="{{.Digest}}">{{shortDigest .Digest}}</code></td>
       <td>{{if .Err}}<span class="error">{{.Err}}</span>{{else}}{{created .Created}}{{end}}</td>
     </tr>

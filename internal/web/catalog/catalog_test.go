@@ -16,17 +16,18 @@ import (
 
 // countingRepository counts how often its tags are listed.
 type countingRepository struct {
-	*oci.Store
+	webtest.Registry
 	lists int
 }
 
 func (r *countingRepository) Tags(ctx context.Context, last string, fn func(tags []string) error) error {
 	r.lists++
-	return r.Store.Tags(ctx, last, fn)
+	return r.Registry.Tags(ctx, last, fn)
 }
 
 func newCatalog(store *oci.Store, ttl time.Duration) (*Catalog, *countingRepository) {
-	repo := &countingRepository{Store: store}
+	registry := webtest.Registry{Store: store}
+	repo := &countingRepository{Registry: registry}
 	open := func(string) (Repository, error) { return repo, nil }
 	return New(open, ttl), repo
 }

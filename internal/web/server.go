@@ -5,12 +5,14 @@ package web
 import (
 	"bytes"
 	"embed"
+	"errors"
 	"fmt"
 	"html/template"
 	"io/fs"
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/opencontainers/go-digest"
@@ -23,7 +25,7 @@ var assets embed.FS
 
 // pageNames are the templates in templates/, each rendered inside
 // layout.html.
-var pageNames = []string{"index", "repository", "error"}
+var pageNames = []string{"index", "repository", "package", "error"}
 
 // shortDigestLength is how many hex digits of a digest a page shows, the
 // whole digest being its title.
@@ -63,6 +65,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.index)
 	mux.HandleFunc("GET /r/{repository...}", s.repository)
+	mux.HandleFunc("GET /p/{ref...}", s.packagePage)
 	mux.HandleFunc("GET /healthz", healthz)
 	static, err := fs.Sub(assets, "static")
 	if err != nil {
@@ -124,6 +127,98 @@ func (s *Server) repository(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, http.StatusOK, "repository", data)
 }
 
+// componentRow is a component, as the package page lists it.
+type componentRow struct {
+	catalog.Component
+	Command string
+}
+
+// packagePage shows a package, by its pinned reference, "<repository>@
+// <digest>". A tag, "<repository>:<tag>", redirects to the package it
+// names, so a package page's address always names the package it shows.
+func (s *Server) packagePage(w http.ResponseWriter, r *http.Request) {
+	ref := r.PathValue("ref")
+	repository, tag, dgst, err := splitPackageRef(ref)
+	if err != nil {
+		s.renderError(w, r, http.StatusBadRequest, "Not a package reference", err.Error())
+		return
+	}
+	if !slices.Contains(s.repositories, repository) {
+		s.renderError(w, r, http.StatusNotFound, "Not found", repository+" isn't a repository this server serves.")
+		return
+	}
+
+	if tag != "" {
+		resolved, err := s.catalog.Resolve(r.Context(), repository, tag)
+		if err != nil {
+			s.renderReadError(w, r, ref, err)
+			return
+		}
+		target := "/p/" + repository + "@" + resolved.String()
+		http.Redirect(w, r, target, http.StatusFound)
+		return
+	}
+
+	pkg, err := s.catalog.Package(r.Context(), repository, dgst)
+	if err != nil {
+		s.renderReadError(w, r, ref, err)
+		return
+	}
+	rows := make([]componentRow, 0, len(pkg.Components))
+	for _, component := range pkg.Components {
+		command := componentCommand(pkg, component)
+		row := componentRow{
+			Component: component,
+			Command:   command,
+		}
+		rows = append(rows, row)
+	}
+	tags := s.catalog.TagsOf(repository, pkg.Digest)
+	command := packageCommand(pkg)
+	data := struct {
+		Package    *catalog.Package
+		Tags       []string
+		Command    string
+		Components []componentRow
+	}{
+		Package:    pkg,
+		Tags:       tags,
+		Command:    command,
+		Components: rows,
+	}
+	s.render(w, r, http.StatusOK, "package", data)
+}
+
+// splitPackageRef splits ref into its repository, and either its tag or
+// its digest.
+func splitPackageRef(ref string) (repository, tag string, dgst digest.Digest, err error) {
+	if at := strings.LastIndex(ref, "@"); at >= 0 {
+		dgst, err = digest.Parse(ref[at+1:])
+		if err != nil {
+			return "", "", "", fmt.Errorf("%s: %w", ref, err)
+		}
+		return ref[:at], "", dgst, nil
+	}
+	colon := strings.LastIndex(ref, ":")
+	slash := strings.LastIndex(ref, "/")
+	if colon > slash && colon < len(ref)-1 {
+		return ref[:colon], ref[colon+1:], "", nil
+	}
+	return "", "", "", fmt.Errorf("%s names no tag or digest", ref)
+}
+
+// renderReadError renders the error reading ref: not found for a tag or
+// digest the repository lacks, or something other than a package, and a
+// bad gateway for a registry that failed.
+func (s *Server) renderReadError(w http.ResponseWriter, r *http.Request, ref string, err error) {
+	if errors.Is(err, catalog.ErrNotFound) || errors.Is(err, catalog.ErrNotPackage) {
+		s.renderError(w, r, http.StatusNotFound, "Not found", err.Error())
+		return
+	}
+	s.logger.Error("read package", "ref", ref, "error", err)
+	s.renderError(w, r, http.StatusBadGateway, "Couldn't read "+ref, err.Error())
+}
+
 // renderError renders the error page.
 func (s *Server) renderError(w http.ResponseWriter, r *http.Request, status int, title, message string) {
 	data := struct {
@@ -154,6 +249,28 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 var templateFuncs = template.FuncMap{
 	"shortDigest": shortDigest,
 	"created":     formatCreated,
+	"size":        formatSize,
+}
+
+// sizeUnits are the binary units formatSize steps through.
+var sizeUnits = []string{"B", "KiB", "MiB", "GiB", "TiB"}
+
+// formatSize formats a size in bytes in binary units, as `bomify
+// component list` does, or "-" for none.
+func formatSize(size int64) string {
+	if size <= 0 {
+		return "-"
+	}
+	value := float64(size)
+	unit := 0
+	for value >= 1024 && unit < len(sizeUnits)-1 {
+		value /= 1024
+		unit++
+	}
+	if unit == 0 {
+		return fmt.Sprintf("%d B", size)
+	}
+	return fmt.Sprintf("%.1f %s", value, sizeUnits[unit])
 }
 
 // shortDigest returns the start of d's hex, or "-" for no digest.

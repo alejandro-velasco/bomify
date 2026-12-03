@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
@@ -43,6 +44,25 @@ func NewStore(t testing.TB) *oci.Store {
 		t.Fatalf("new oci store: %v", err)
 	}
 	return store
+}
+
+// Registry serves a store as a registry serves Repository: it resolves
+// "<Repository>:<tag>" and "<Repository>@<digest>" as well as a bare tag
+// or digest, which is all the store itself resolves.
+type Registry struct {
+	*oci.Store
+}
+
+// Resolve resolves reference, with or without Repository's name before
+// it.
+func (r Registry) Resolve(ctx context.Context, reference string) (ocispec.Descriptor, error) {
+	if rest, ok := strings.CutPrefix(reference, Repository+":"); ok {
+		reference = rest
+	}
+	if rest, ok := strings.CutPrefix(reference, Repository+"@"); ok {
+		reference = rest
+	}
+	return r.Store.Resolve(ctx, reference)
 }
 
 // Generic returns a generic component, as a package of plain files has.
