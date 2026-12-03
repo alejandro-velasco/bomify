@@ -23,11 +23,23 @@ name: Release
 # main is the only release branch (.releaserc.json): it cuts GA
 # releases, 1.0.0 and later.
 #
+# The GitHub release is a draft until publish-release, the last job,
+# publishes it: the repository's releases are immutable, so nothing can be
+# attached to one once it's published, and a release that fails partway
+# stays a draft. A deleted immutable release's tag can never be reused,
+# so delete a failed release's draft, not a published one.
+#
+# Dispatching this workflow on main with a version releases that version
+# instead of semantic-release's next one, through the same jobs: for a
+# release semantic-release can't cut, such as one whose computed version's
+# tag GitHub won't let it reuse. semantic-release carries on from its tag.
+#
 # The work is split so only one job can sign, and that job runs no
 # third-party npm code:
 #
-#   release            semantic-release: version, tag, and GitHub release.
-#                      No id-token permission.
+#   release            semantic-release (or, dispatched, the given
+#                      version): version, tag, and draft GitHub release
+#                      with bomify's binaries. No id-token permission.
 #   build-plugins      builds every plugin for every platform (see
 #                      plugins.yml), for sign-plugins to package. No
 #                      id-token permission.
@@ -42,6 +54,7 @@ name: Release
 #                      verified the way a user would (see Containerfile),
 #                      then the Renovate image built from it (see
 #                      Containerfile.renovate).
+#   publish-release    publishes the draft release.
 #
 # Every action is pinned to a commit SHA and every npm package to an
 # exact version, so nothing here changes without a commit to this file.
@@ -51,6 +64,12 @@ on:
     types: [completed]
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release from main's head, without the "v" (e.g. 1.2.0)
+        required: true
+        type: string
 
 # One release at a time: a second run waits rather than racing the first
 # to tag the same version.
@@ -62,20 +81,23 @@ permissions: {}
 
 jobs:
   release:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
-      contents: write # tag and publish the GitHub release
+      contents: write # tag and create the GitHub release
     outputs:
-      version: ${{ steps.release.outputs.version }}
+      version: ${{ steps.release.outputs.version || steps.given.outputs.version }}
     steps:
       # The exact commit Build just passed, not whatever its branch points
       # at by now. If the branch has moved on since, semantic-release sees this commit
       # is behind and skips; the newer commit's own Build run releases it.
+      # Dispatched, main's head.
       - name: Check out code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
 
       - name: Set up Go
@@ -89,6 +111,7 @@ jobs:
       # semantic-release at the branch Build ran on instead.
       - name: Release
         id: release
+        if: github.event_name == 'workflow_run'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_BRANCH: ${{ github.event.workflow_run.head_branch }}
@@ -102,6 +125,49 @@ jobs:
             --package=@semantic-release/github@12.0.10 \
             semantic-release
 
+      # What semantic-release does, for the given version: build the
+      # binaries (its prepareCmd) and create the draft release with them
+      # (its assets), with GitHub's generated notes. The tag is created at
+      # this commit when publish-release publishes it.
+      - name: Release the given version
+        id: given
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::version must be MAJOR.MINOR.PATCH, without a v: got $VERSION"
+            exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::tag v$VERSION already exists"
+            exit 1
+          fi
+          make dist VERSION="$VERSION"
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" \
+            --title "v$VERSION" --generate-notes \
+            "dist/bomify-$VERSION-linux-amd64#Linux (amd64)" \
+            "dist/bomify-$VERSION-linux-arm64#Linux (arm64)" \
+            "dist/bomify-$VERSION-darwin-amd64#macOS (amd64)" \
+            "dist/bomify-$VERSION-darwin-arm64#macOS (arm64)" \
+            "dist/bomify-$VERSION-windows-amd64.exe#Windows (amd64)" \
+            "dist/checksums.txt#Checksums"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      # For publish-container, which can't download it from a draft
+      # release with a read-only token.
+      - name: Keep bomify for the container image
+        if: steps.release.outputs.version || steps.given.outputs.version
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-bomify
+          path: |
+            dist/bomify-*-linux-amd64
+            dist/checksums.txt
+          if-no-files-found: error
+
   build-plugins:
     needs: release
     if: needs.release.outputs.version != ''
@@ -109,7 +175,7 @@ jobs:
     permissions:
       contents: read
     with:
-      ref: ${{ github.event.workflow_run.head_sha }}
+      ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       all-platforms: true
 
   sign-plugins:
@@ -128,7 +194,7 @@ jobs:
       - name: Check out code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Set up Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
@@ -195,7 +261,7 @@ jobs:
     needs: [release, sign-plugins]
     runs-on: ubuntu-latest
     permissions:
-      contents: read # download the release's bomify
+      contents: read # check out the code
       packages: write # push the container image
     env:
       CONTAINER_TOOL: podman
@@ -206,7 +272,7 @@ jobs:
       - name: Check out code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Fetch pinned references
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -231,15 +297,17 @@ jobs:
             echo "sigstore=$digest"
           } >> "$GITHUB_OUTPUT"
 
-      # The image takes the bomify this release published (make dist's
+      # The image takes the bomify this release attached (make dist's
       # static linux/amd64 build), checked against its checksums.txt, into
       # CONTAINER_BOMIFY_DIR, where make build-container takes it from.
       - name: Fetch the release's bomify
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-bomify
+          path: ${{ runner.temp }}/release
+
+      - name: Check the release's bomify
         run: |
-          gh release download "v$VERSION" -p "bomify-$VERSION-linux-amd64" -p checksums.txt -D "$RUNNER_TEMP/release"
           (cd "$RUNNER_TEMP/release" && sha256sum --check --ignore-missing checksums.txt)
           mkdir -p dist/container
           mv "$RUNNER_TEMP/release/bomify-$VERSION-linux-amd64" dist/container/bomify
@@ -268,3 +336,17 @@ jobs:
 
       - name: Push Renovate container
         run: make push-renovate-container CONTAINER_REPO="${{ steps.repo.outputs.repo }}" CONTAINER_TAG="$VERSION" CONTAINER_PUSH_LATEST=true
+
+  # Last, so a release that failed partway stays a draft, which can be
+  # deleted and released again; a published one's tag can't be reused.
+  publish-release:
+    needs: [release, publish-digests, publish-container]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # publish the GitHub release
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release edit "v${{ needs.release.outputs.version }}" --draft=false --latest
