@@ -72,7 +72,7 @@ const pluginInstallExample = `  # Bootstrap: install bomify-plugin-sigstore pinn
   bomify plugin install oci
 
   # Install a specific version
-  bomify plugin install grype:1.12.0
+  bomify plugin install grype:1.0.0
 
   # Install from another registry, verifying its signature with a cosign key
   bomify plugin install myplugin --registry registry.example.com/plugins --verify-option key=cosign.pub
