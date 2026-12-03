@@ -27,10 +27,10 @@ import (
 	"oras.land/oras-go/v2"
 	"oras.land/oras-go/v2/content"
 
-	"github.com/alejandro-velasco/bomify/internal/fsutil"
-	"github.com/alejandro-velasco/bomify/internal/oci/transfer"
-	"github.com/alejandro-velasco/bomify/internal/plugin"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/internal/fsutil"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/plugin"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // AnnotationPlugin is the referrer manifest annotation naming the kind of

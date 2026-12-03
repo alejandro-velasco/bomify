@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/alejandro-velasco/bomify/internal/signature"
+	"github.com/platform-tooling/bomify/internal/signature"
 )
 
 // signFlags are the --sign/--sign-option/--signer flags push and save

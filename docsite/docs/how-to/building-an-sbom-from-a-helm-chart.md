@@ -7,7 +7,7 @@ icon: lucide/anchor
 `bomify-plugin-helm` renders a chart locally (as `helm template` does,
 with no cluster) and reports every image it references, plus the chart,
 as a CycloneDX SBOM. Install it with `bomify plugin install helm`. Its
-[README](https://github.com/alejandro-velasco/bomify/blob/main/plugins/bomify-plugin-helm/README.md#flags)
+[README](https://github.com/platform-tooling/bomify/blob/main/plugins/bomify-plugin-helm/README.md#flags)
 lists every option.
 
 ## 1. Describe the chart

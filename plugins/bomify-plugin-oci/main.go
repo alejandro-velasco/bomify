@@ -7,8 +7,8 @@
 package main
 
 import (
-	"github.com/alejandro-velasco/bomify/pkg/plugin"
-	"github.com/alejandro-velasco/bomify/plugins/bomify-plugin-oci/cmd"
+	"github.com/platform-tooling/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/plugins/bomify-plugin-oci/cmd"
 )
 
 func main() {

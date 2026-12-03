@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/rules"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/rules"
 )
 
 // Profile is one entry in "<baseDir>/conf/signers.json": a named way to

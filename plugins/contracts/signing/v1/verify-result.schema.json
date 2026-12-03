@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://raw.githubusercontent.com/alejandro-velasco/bomify/main/plugins/contracts/signing/v1/verify-result.schema.json",
+  "$id": "https://raw.githubusercontent.com/platform-tooling/bomify/main/plugins/contracts/signing/v1/verify-result.schema.json",
   "title": "bomify plugin VerifyResult",
   "description": "The single JSON object a bomify-plugin-<kind> binary must print to stdout for its \"signature verify\" subcommand when — and only when — the envelope is a trusted signature over the payload, per plugins/contracts/signing/v1/CONTRACT.md. A failed verification is reported by a non-zero exit instead.",
   "type": "object",

@@ -6,7 +6,7 @@ blob against those digests. The report referrer and VEX referrers are
 signed and verified the same way, separately. Signatures never go in the SBOM, whose hash is
 the build's identity.
 
-[`internal/signature`](https://github.com/alejandro-velasco/bomify/tree/main/internal/signature) implements
+[`internal/signature`](https://github.com/platform-tooling/bomify/tree/main/internal/signature) implements
 `transfer.Options.Sign` and `Verify`, so `save`/`load` get both for free.
 
 - **Sign** (`push`/`save --sign <kind>`, `--signer <name>`): after
@@ -58,11 +58,11 @@ for two signers only if both trust whoever made it.
 
 ![Signing flow](../diagrams/signing.svg)
 
-*Source: [`docs/diagrams/signing.mmd`](https://github.com/alejandro-velasco/bomify/blob/main/docs/diagrams/signing.mmd)*
+*Source: [`docs/diagrams/signing.mmd`](https://github.com/platform-tooling/bomify/blob/main/docs/diagrams/signing.mmd)*
 
 ![Verification flow](../diagrams/verification.svg)
 
-*Source: [`docs/diagrams/verification.mmd`](https://github.com/alejandro-velasco/bomify/blob/main/docs/diagrams/verification.mmd)*
+*Source: [`docs/diagrams/verification.mmd`](https://github.com/platform-tooling/bomify/blob/main/docs/diagrams/verification.mmd)*
 
 Plugins never talk to a registry; bomify moves every envelope itself,
 which is why one plugin works for registries and tarballs alike.

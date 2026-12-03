@@ -8,9 +8,9 @@ import (
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 	"oras.land/oras-go/v2"
 
-	"github.com/alejandro-velasco/bomify/internal/oci/transfer"
-	"github.com/alejandro-velasco/bomify/internal/provenance"
-	"github.com/alejandro-velasco/bomify/internal/security"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/provenance"
+	"github.com/platform-tooling/bomify/internal/security"
 )
 
 // referrerAttacher attaches referrers to manifest, a package pushed but

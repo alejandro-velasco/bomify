@@ -9,7 +9,7 @@ import (
 	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 
-	"github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // progressTransport reports each blob it downloads, such as a layer, to

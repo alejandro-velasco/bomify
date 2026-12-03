@@ -9,8 +9,8 @@ import (
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
 
-	"github.com/alejandro-velasco/bomify/internal/sbom"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/internal/sbom"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // GenerateSBOM runs the SBOM generation plugin at path unattended, "sbom

@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/rules"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/rules"
 )
 
 // Rule is one entry in "<baseDir>/conf/trust.json": packages whose

@@ -7,8 +7,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/alejandro-velasco/bomify/pkg/plugin"
-	"github.com/alejandro-velasco/bomify/plugins/bomify-plugin-generic/internal/artifact"
+	"github.com/platform-tooling/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/plugins/bomify-plugin-generic/internal/artifact"
 )
 
 // NewRootCmd builds the bomify-plugin-generic root command, implementing the

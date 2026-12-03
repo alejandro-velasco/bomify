@@ -7,8 +7,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/alejandro-velasco/bomify/internal/signature"
-	"github.com/alejandro-velasco/bomify/internal/table"
+	"github.com/platform-tooling/bomify/internal/signature"
+	"github.com/platform-tooling/bomify/internal/table"
 )
 
 const signerShort = "Manage named signers for bomify push and save"

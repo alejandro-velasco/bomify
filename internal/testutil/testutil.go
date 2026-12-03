@@ -36,7 +36,7 @@ func installPlugin(t testing.TB, dir, kind, pkg string) string {
 		name += ".exe"
 	}
 	bin := filepath.Join(dir, name)
-	build := exec.Command("go", "build", "-o", bin, "github.com/alejandro-velasco/bomify/internal/testutil/"+pkg)
+	build := exec.Command("go", "build", "-o", bin, "github.com/platform-tooling/bomify/internal/testutil/"+pkg)
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build %s: %v\n%s", pkg, err, out)
 	}

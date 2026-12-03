@@ -14,8 +14,8 @@ import (
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 	"oras.land/oras-go/v2"
 
-	"github.com/alejandro-velasco/bomify/internal/oci/transfer"
-	"github.com/alejandro-velasco/bomify/internal/parallel"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/parallel"
 )
 
 // blobPlan is one blob Push pushes for component, from the file holding

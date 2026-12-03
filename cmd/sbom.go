@@ -9,13 +9,13 @@ import (
 	cdx "github.com/CycloneDX/cyclonedx-go"
 	"github.com/spf13/cobra"
 
-	"github.com/alejandro-velasco/bomify/internal/fsutil"
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/logging"
-	"github.com/alejandro-velasco/bomify/internal/plugin"
-	"github.com/alejandro-velasco/bomify/internal/sbom"
-	"github.com/alejandro-velasco/bomify/internal/sliceutil"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/internal/fsutil"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/logging"
+	"github.com/platform-tooling/bomify/internal/plugin"
+	"github.com/platform-tooling/bomify/internal/sbom"
+	"github.com/platform-tooling/bomify/internal/sliceutil"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 const sbomShort = "Compose SBOMs from deployment mediums"

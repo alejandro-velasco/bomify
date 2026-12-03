@@ -9,9 +9,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/namedstore"
-	"github.com/alejandro-velasco/bomify/internal/rules"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/namedstore"
+	"github.com/platform-tooling/bomify/internal/rules"
 )
 
 // StoredKey is one public key (or certificate) in a data directory's

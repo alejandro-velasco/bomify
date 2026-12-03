@@ -7,8 +7,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/alejandro-velasco/bomify/pkg/plugin"
-	"github.com/alejandro-velasco/bomify/plugins/bomify-plugin-helm/internal/chart"
+	"github.com/platform-tooling/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/plugins/bomify-plugin-helm/internal/chart"
 )
 
 // NewRootCmd builds the bomify-plugin-helm root command, implementing two

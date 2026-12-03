@@ -6,7 +6,7 @@ import (
 	cdx "github.com/CycloneDX/cyclonedx-go"
 	helmchart "helm.sh/helm/v4/pkg/chart/v2"
 
-	"github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 func TestImageComponentTag(t *testing.T) {

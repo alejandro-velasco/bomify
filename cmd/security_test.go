@@ -9,10 +9,10 @@ import (
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
 
-	"github.com/alejandro-velasco/bomify/internal/build"
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/sbom"
-	"github.com/alejandro-velasco/bomify/internal/testutil"
+	"github.com/platform-tooling/bomify/internal/build"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/sbom"
+	"github.com/platform-tooling/bomify/internal/testutil"
 )
 
 // buildFakeSecurityPluginBinary installs the fake plugin as

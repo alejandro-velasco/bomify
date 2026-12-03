@@ -63,7 +63,7 @@ written, and can still pull each part with its own tool.
 
 ![bomify component list showing a package's chart, model, and image, then bomify component pull verifying the package and pulling only the model into a directory](docsite/docs/assets/demo/component.gif)
 
-**[Docs site](https://alejandro-velasco.github.io/bomify/)**: installation,
+**[Docs site](https://platform-tooling.github.io/bomify/)**: installation,
 a quickstart, how-tos, the CLI reference, and a guide to writing plugins.
 
 ## Status
@@ -152,7 +152,7 @@ first, statically (the Rust plugins on Linux, with `musl-tools`):
 ```sh
 make container-prebuilt build-container
 docker run --rm -v "$PWD/testdata/helm.cdx.json:/tmp/helm.cdx.json" \
-  ghcr.io/alejandro-velasco/bomify:latest build -t registry.example.com/test:1.0.0 /tmp/helm.cdx.json
+  ghcr.io/platform-tooling/bomify:latest build -t registry.example.com/test:1.0.0 /tmp/helm.cdx.json
 ```
 
 Mounting your own data directory over `/tmp/.bomify` replaces the

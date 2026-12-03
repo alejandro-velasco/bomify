@@ -26,7 +26,7 @@ import (
 	grypePkg "github.com/anchore/grype/grype/pkg"
 	"github.com/anchore/grype/grype/vulnerability"
 
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // id identifies this plugin to grype's DB distribution service (sent as

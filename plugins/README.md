@@ -5,27 +5,27 @@ standalone `bomify-plugin-<kind>` binary that implements one or more
 contracts:
 
 - **Component** (`component pull|pack`,
-  [`contracts/component/v1`](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/component/v1/CONTRACT.md)):
+  [`contracts/component/v1`](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/component/v1/CONTRACT.md)):
   fetches the components an SBOM describes, and describes each one in its
   kind's registry format for a package's index.
 - **SBOM generation** (`sbom generate`,
-  [`contracts/sbom/v1`](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/sbom/v1/CONTRACT.md)):
+  [`contracts/sbom/v1`](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/sbom/v1/CONTRACT.md)):
   builds an SBOM for a deployment medium, such as a Helm chart.
 - **Security scanning** (`security scan|supported-components`,
-  [`contracts/security/v1`](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/security/v1/CONTRACT.md)):
+  [`contracts/security/v1`](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/security/v1/CONTRACT.md)):
   reports the vulnerabilities that affect a purl.
 - **Signing** (`signature sign|attest|verify|verify-attestation|supported-types`,
-  [`contracts/signing/v1`](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/signing/v1/CONTRACT.md)):
+  [`contracts/signing/v1`](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/signing/v1/CONTRACT.md)):
   signs and verifies whole packages and their build provenance.
 
 | Plugin | Handles | Built on | Contracts |
 | --- | --- | --- | --- |
-| [`bomify-plugin-oci`](https://github.com/alejandro-velasco/bomify/tree/main/plugins/bomify-plugin-oci) | Images and other OCI artifacts (`pkg:oci`, `pkg:docker`) | [go-containerregistry](https://github.com/google/go-containerregistry) | Component |
-| [`bomify-plugin-helm`](https://github.com/alejandro-velasco/bomify/tree/main/plugins/bomify-plugin-helm) | Helm charts (`pkg:helm`) | [Helm SDK](https://pkg.go.dev/helm.sh/helm/v4/pkg/action) | Component, SBOM generation |
-| [`bomify-plugin-generic`](https://github.com/alejandro-velasco/bomify/tree/main/plugins/bomify-plugin-generic) | Files downloaded from a URL (`pkg:generic`) | `net/http` | Component |
-| [`bomify-plugin-huggingface`](https://github.com/alejandro-velasco/bomify/tree/main/plugins/bomify-plugin-huggingface) | Hugging Face Hub models (`pkg:huggingface`) | [hf-hub](https://github.com/huggingface/hf-hub), Hugging Face's Rust client for the Hub and [Xet](https://huggingface.co/docs/xet) | Component, SBOM generation |
-| [`bomify-plugin-grype`](https://github.com/alejandro-velasco/bomify/tree/main/plugins/bomify-plugin-grype) | Most purl types, images, and `generic` files | [grype](https://github.com/anchore/grype) | Security scanning |
-| [`bomify-plugin-sigstore`](https://github.com/alejandro-velasco/bomify/tree/main/plugins/bomify-plugin-sigstore) | Sigstore bundles, in cosign's format | [sigstore-go](https://github.com/sigstore/sigstore-go) | Signing |
+| [`bomify-plugin-oci`](https://github.com/platform-tooling/bomify/tree/main/plugins/bomify-plugin-oci) | Images and other OCI artifacts (`pkg:oci`, `pkg:docker`) | [go-containerregistry](https://github.com/google/go-containerregistry) | Component |
+| [`bomify-plugin-helm`](https://github.com/platform-tooling/bomify/tree/main/plugins/bomify-plugin-helm) | Helm charts (`pkg:helm`) | [Helm SDK](https://pkg.go.dev/helm.sh/helm/v4/pkg/action) | Component, SBOM generation |
+| [`bomify-plugin-generic`](https://github.com/platform-tooling/bomify/tree/main/plugins/bomify-plugin-generic) | Files downloaded from a URL (`pkg:generic`) | `net/http` | Component |
+| [`bomify-plugin-huggingface`](https://github.com/platform-tooling/bomify/tree/main/plugins/bomify-plugin-huggingface) | Hugging Face Hub models (`pkg:huggingface`) | [hf-hub](https://github.com/huggingface/hf-hub), Hugging Face's Rust client for the Hub and [Xet](https://huggingface.co/docs/xet) | Component, SBOM generation |
+| [`bomify-plugin-grype`](https://github.com/platform-tooling/bomify/tree/main/plugins/bomify-plugin-grype) | Most purl types, images, and `generic` files | [grype](https://github.com/anchore/grype) | Security scanning |
+| [`bomify-plugin-sigstore`](https://github.com/platform-tooling/bomify/tree/main/plugins/bomify-plugin-sigstore) | Sigstore bundles, in cosign's format | [sigstore-go](https://github.com/sigstore/sigstore-go) | Signing |
 
 ## Contract versions
 
@@ -79,7 +79,7 @@ the version it needs.
 | --- | --- | --- | --- |
 | `contracts` | object | yes | Each contract the plugin implements (`component`, `sbom`, `security`, or `signing`), mapped to the major version it speaks. Contracts it doesn't implement are left out. |
 
-Schema: [`contract-result.schema.json`](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/contract-result.schema.json).
+Schema: [`contract-result.schema.json`](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/contract-result.schema.json).
 
 A Go plugin gets this for free: `pkg/plugin`'s `NewRootCommand` adds the
 `contract` command and reports the version `pkg/plugin` implements for
@@ -100,7 +100,7 @@ bomify plugin install grype:1.12.0    # a specific version
 bomify plugin list                    # what's installed, and where it came from
 ```
 
-`install <name>` pulls `ghcr.io/alejandro-velasco/bomify/plugins/<name>`
+`install <name>` pulls `ghcr.io/platform-tooling/bomify/plugins/<name>`
 (use `--registry` to change the prefix) and installs the binary for your
 OS and architecture, replacing any earlier install.
 
@@ -109,7 +109,7 @@ downloading anything. The plugin needs one of:
 
 - **A signature** that `bomify-plugin-sigstore` verifies against a
   signer you trust, from a matching
-  [`bomify trust`](https://alejandro-velasco.github.io/bomify/usage/reference/bomify_trust_create/)
+  [`bomify trust`](https://platform-tooling.github.io/bomify/usage/reference/bomify_trust_create/)
   rule or from `--verify-option` (`key=<public key>`, or
   `certificate-identity=...` plus `certificate-oidc-issuer=...`).
 - **A digest pin**, `<name>@sha256:<digest>`, which every downloaded
@@ -129,8 +129,8 @@ else:
 # The .../plugins/sigstore@sha256:... line from the release's plugin-digests.txt
 bomify plugin install sigstore@sha256:<digest>
 
-bomify trust create sigstore --match ghcr.io/alejandro-velasco/bomify/plugins \
-  --option certificate-identity=https://github.com/alejandro-velasco/bomify/.github/workflows/release.yml@refs/heads/main \
+bomify trust create sigstore --match ghcr.io/platform-tooling/bomify/plugins \
+  --option certificate-identity=https://github.com/platform-tooling/bomify/.github/workflows/release.yml@refs/heads/main \
   --option certificate-oidc-issuer=https://token.actions.githubusercontent.com
 ```
 
@@ -138,7 +138,7 @@ From then on, every install from that registry, including upgrades of
 `sigstore` itself, fails unless that workflow signed it.
 
 Each package also carries its
-[build provenance](https://alejandro-velasco.github.io/bomify/development/architecture/provenance/),
+[build provenance](https://platform-tooling.github.io/bomify/development/architecture/provenance/),
 signed by the same workflow.
 
 ## Publishing a plugin
@@ -185,7 +185,7 @@ bomify plugin install mykind:v1.0.0 --registry registry.example.com/plugins --ve
 `install` downloads only the binary for the machine it runs on, so one
 package can carry every platform. The first-party plugins are published
 this way, by `make plugin-packages` and `make push-plugin-packages` (see
-[`hack/pluginpackages`](https://github.com/alejandro-velasco/bomify/tree/main/hack/pluginpackages)).
+[`hack/pluginpackages`](https://github.com/platform-tooling/bomify/tree/main/hack/pluginpackages)).
 
 ## bomify-plugin-oci
 
@@ -211,7 +211,7 @@ as `pkg:oci` components:
 Their manifests are kept as they are, whatever their config, so the
 model's own tool, such as `modctl` or `kit`, pulls it from the package's
 component repository. See
-[packaging a model with its serving stack](https://alejandro-velasco.github.io/bomify/how-to/packaging-a-model-with-its-serving-stack/).
+[packaging a model with its serving stack](https://platform-tooling.github.io/bomify/how-to/packaging-a-model-with-its-serving-stack/).
 
 ## bomify-plugin-helm
 
@@ -221,7 +221,7 @@ component repository. See
   `helm push` stores one.
 - **SBOM generation:** renders a chart locally, as `helm template` does,
   and reports the chart plus every image it references. See
-  [its README](https://github.com/alejandro-velasco/bomify/blob/main/plugins/bomify-plugin-helm/README.md)
+  [its README](https://github.com/platform-tooling/bomify/blob/main/plugins/bomify-plugin-helm/README.md)
   for flags and examples.
 
 The Helm SDK pulls in much of `k8s.io/client-go`, so this binary is
@@ -244,7 +244,7 @@ format of its own, so a package holds it in bomify's own format.
 - **SBOM generation:** describes a model as a `machine-learning-model`
   component pinned to a commit, with its hash and a model card built
   from the Hub's metadata, without downloading the weights. See
-  [its README](https://github.com/alejandro-velasco/bomify/blob/main/plugins/bomify-plugin-huggingface/README.md)
+  [its README](https://github.com/platform-tooling/bomify/blob/main/plugins/bomify-plugin-huggingface/README.md)
   for options, authentication, and examples.
 
 It's written in Rust, on Hugging Face's own
@@ -307,7 +307,7 @@ It signs in one of two ways:
       air-gapped `save`/`load`.
 
     See the
-    [signing how-to](https://alejandro-velasco.github.io/bomify/how-to/signing-and-verifying-packages/).
+    [signing how-to](https://platform-tooling.github.io/bomify/how-to/signing-and-verifying-packages/).
 - **Keyless,** with no `key`:
     - The plugin trades an OIDC token for a short-lived
       [Fulcio](https://github.com/sigstore/fulcio) certificate, and logs
@@ -322,7 +322,7 @@ It signs in one of two ways:
       Sigstore's trusted root.
 
 `signature attest` (see the
-[contract](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/signing/v1/CONTRACT.md#signature-attest))
+[contract](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/signing/v1/CONTRACT.md#signature-attest))
 signs a DSSE envelope of the statement it's given, in the bundle format
 cosign and `gh attestation verify` read. `signature verify-attestation`
 verifies one, with the same options as `signature verify`.
@@ -337,7 +337,7 @@ The manifest in a first-party plugin's directory (`go.mod` or
 builds plugins goes by that:
 
 - the `Makefile` (`GO_PLUGINS`, `RUST_PLUGINS`);
-- [`plugins.yml`](https://github.com/alejandro-velasco/bomify/blob/main/.github/workflows/plugins.yml);
+- [`plugins.yml`](https://github.com/platform-tooling/bomify/blob/main/.github/workflows/plugins.yml);
 - CodeQL and Dependabot.
 
 Each language has a build script, `hack/build-<lang>-plugins.sh`. It
@@ -378,7 +378,7 @@ Every plugin is built before it's packaged:
 - **Container image:** it takes the plugins prebuilt too. CI gives it
   the `linux/amd64` binaries `build-plugins` built, and locally `make
   container-prebuilt` builds them (see the
-  [README](https://github.com/alejandro-velasco/bomify/blob/main/README.md#container)).
+  [README](https://github.com/platform-tooling/bomify/blob/main/README.md#container)).
 
 Adding a plugin in another language takes:
 

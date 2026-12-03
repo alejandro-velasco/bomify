@@ -5,7 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/alejandro-velasco/bomify/internal/auth"
+	"github.com/platform-tooling/bomify/internal/auth"
 )
 
 const logoutShort = "Log out from an OCI registry"

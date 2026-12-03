@@ -9,7 +9,7 @@ import (
 	"os"
 	"strings"
 
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // ArtifactType is the referrer artifact type this fake signs as, and

@@ -21,11 +21,11 @@ import (
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 	"oras.land/oras-go/v2"
 
-	"github.com/alejandro-velasco/bomify/internal/build"
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/oci/transfer"
-	"github.com/alejandro-velasco/bomify/internal/sbom"
-	"github.com/alejandro-velasco/bomify/internal/sliceutil"
+	"github.com/platform-tooling/bomify/internal/build"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/sbom"
+	"github.com/platform-tooling/bomify/internal/sliceutil"
 )
 
 // PushedComponent is a component Push put in the package's index: its

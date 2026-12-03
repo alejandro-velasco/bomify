@@ -14,7 +14,7 @@ that fails verification is skipped with a warning.
 plugin install sigstore`). See
 [the architecture docs](../development/architecture/signing.md)
 for how it works and
-[plugins/README.md](https://github.com/alejandro-velasco/bomify/blob/main/plugins/README.md#bomify-plugin-sigstore)
+[plugins/README.md](https://github.com/platform-tooling/bomify/blob/main/plugins/README.md#bomify-plugin-sigstore)
 for its options.
 
 ## 1. Create a key pair

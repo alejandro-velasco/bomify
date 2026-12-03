@@ -6,8 +6,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/alejandro-velasco/bomify/pkg/plugin"
-	"github.com/alejandro-velasco/bomify/plugins/bomify-plugin-oci/internal/image"
+	"github.com/platform-tooling/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/plugins/bomify-plugin-oci/internal/image"
 )
 
 // NewRootCmd builds the bomify-plugin-oci root command, implementing the

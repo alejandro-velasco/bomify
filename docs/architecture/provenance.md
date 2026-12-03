@@ -8,12 +8,12 @@ package is pushed or saved, it's attached as an
 `cosign verify-attestation` and `gh attestation verify` can check.
 
 This page is also the `buildType` of that provenance,
-`https://github.com/alejandro-velasco/bomify/blob/main/docs/architecture/provenance.md`,
+`https://github.com/platform-tooling/bomify/blob/main/docs/architecture/provenance.md`,
 so it defines what the fields below mean.
 
 ## Recording
 
-[`internal/provenance`](https://github.com/alejandro-velasco/bomify/tree/main/internal/provenance)'s
+[`internal/provenance`](https://github.com/platform-tooling/bomify/tree/main/internal/provenance)'s
 `Recorder` collects dependencies as `bomify build` pulls components
 (concurrently), then writes the predicate to
 `<data-dir>/provenance/<sbom-hash>.json` (`layout.Provenance`) once the
@@ -33,7 +33,7 @@ fails the build. Only `externalParameters` is bomify's own schema.
 | `externalParameters.sbom` | The SBOM, by its SHA-256 (the build's identity). |
 | `externalParameters.tags` | The `--tag`s given. |
 | `resolvedDependencies` | Every component, by purl, with the SHA-256 its plugin reported (none if it reported none); and every plugin used, as `pkg:bomify-plugin/<kind>[@<version>]` with its binary's SHA-256. The version comes from `bomify plugin install`'s record, only if the installed binary still matches it. Sorted by URI. |
-| `runDetails.builder.id` | `https://github.com/alejandro-velasco/bomify`, with `version.bomify` set to bomify's version. |
+| `runDetails.builder.id` | `https://github.com/platform-tooling/bomify`, with `version.bomify` set to bomify's version. |
 | `runDetails.metadata` | `startedOn` and `finishedOn`, and `invocationId` if `BOMIFY_INVOCATION_ID` is set: the CI run that built it, e.g. the job's URL. |
 
 ## Attaching
@@ -49,7 +49,7 @@ pushing again adds nothing new.
 
 - **With `--sign`**: `signature.NewAttester` has each signing plugin
   sign the statement as a DSSE envelope (`signature attest`, see the
-  [signing contract](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/signing/v1/CONTRACT.md#signature-attest)),
+  [signing contract](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/signing/v1/CONTRACT.md#signature-attest)),
   pushed as a referrer of the plugin's artifact type, one per `--sign`. With
   `bomify-plugin-sigstore`, that's a Sigstore bundle carrying Sigstore's
   own annotations, in the form cosign and `gh` read.
@@ -84,7 +84,7 @@ signer, it keeps the referrers annotated
 `land.bomify.attestation.predicateType` with the SLSA predicate type
 and an artifact type its plugin supports, and asks the plugin's
 `signature verify-attestation` (see the
-[signing contract](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/signing/v1/CONTRACT.md#signature-verify-attestation))
+[signing contract](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/signing/v1/CONTRACT.md#signature-verify-attestation))
 about each, with the index digest as the subject and the signer's
 options, until one passes and `provenance.Check` accepts the statement
 it returns:

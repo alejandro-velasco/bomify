@@ -10,9 +10,9 @@ import (
 	cdx "github.com/CycloneDX/cyclonedx-go"
 	"oras.land/oras-go/v2"
 
-	"github.com/alejandro-velasco/bomify/internal/oci/transfer"
-	"github.com/alejandro-velasco/bomify/internal/prefix"
-	"github.com/alejandro-velasco/bomify/internal/sliceutil"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/prefix"
+	"github.com/platform-tooling/bomify/internal/sliceutil"
 )
 
 // PackageComponent is one component of a package in a registry.

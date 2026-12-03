@@ -16,8 +16,8 @@ import (
 	"oras.land/oras-go/v2"
 	orasregistry "oras.land/oras-go/v2/registry"
 
-	"github.com/alejandro-velasco/bomify/internal/oci/transfer"
-	"github.com/alejandro-velasco/bomify/internal/prefix"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/prefix"
 )
 
 // TaggedComponent is a component, or the platforms of one, Push tagged in

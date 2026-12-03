@@ -12,7 +12,7 @@ import (
 	"github.com/google/go-containerregistry/pkg/crane"
 	"github.com/google/go-containerregistry/pkg/v1/random"
 
-	"github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 func TestPullReportsEachLayer(t *testing.T) {

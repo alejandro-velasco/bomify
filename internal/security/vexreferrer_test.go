@@ -12,7 +12,7 @@ import (
 	"oras.land/oras-go/v2"
 	"oras.land/oras-go/v2/content/oci"
 
-	"github.com/alejandro-velasco/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
 )
 
 // vexDoc is an OpenVEX document giving CVE-1 in pkgA the given status.

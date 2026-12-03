@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/alejandro-velasco/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
 )
 
 // staging is a temporary directory a component is restored into, beside

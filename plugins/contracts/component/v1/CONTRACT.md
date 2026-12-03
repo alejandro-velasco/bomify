@@ -2,18 +2,18 @@
 
 A plugin reports the contract versions it speaks with
 `bomify-plugin-<kind> contract` (see
-[contract versions](https://github.com/alejandro-velasco/bomify/blob/main/plugins/README.md#contract-versions)).
+[contract versions](https://github.com/platform-tooling/bomify/blob/main/plugins/README.md#contract-versions)).
 
 The authoritative spec for a `bomify-plugin-<kind>` binary's **component
 plugin** subcommands (`component pull`, `component pack`), which `bomify
 build` and `bomify push`/`save` call. It's independent of the
-[SBOM generation](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/sbom/v1/CONTRACT.md),
-[security scanning](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/security/v1/CONTRACT.md),
-and [signing](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/signing/v1/CONTRACT.md)
+[SBOM generation](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/sbom/v1/CONTRACT.md),
+[security scanning](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/security/v1/CONTRACT.md),
+and [signing](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/signing/v1/CONTRACT.md)
 contracts; a binary can implement any combination.
 
 Go plugins should use
-[`pkg/plugin`](https://github.com/alejandro-velasco/bomify/tree/main/pkg/plugin):
+[`pkg/plugin`](https://github.com/platform-tooling/bomify/tree/main/pkg/plugin):
 implement its `ComponentPlugin` interface and `plugin.ComponentCommand`
 provides every flag, the `--check` rules, the `--log` logger, the
 `--progress` reporter, and the output rules below.
@@ -28,13 +28,13 @@ A plugin for purl type `<kind>` (e.g. `oci`, `helm`, `npm`) is named
 `bomify-plugin-<kind>` (`.exe` on Windows) and installed in
 `<data-dir>/plugins` (`~/.bomify/plugins` by default), usually with
 `bomify plugin install` (see
-[plugins/README.md](https://github.com/alejandro-velasco/bomify/blob/main/plugins/README.md#installing-plugins)).
+[plugins/README.md](https://github.com/platform-tooling/bomify/blob/main/plugins/README.md#installing-plugins)).
 bomify never searches `PATH`.
 
 `<kind>` is the component purl's type: `pkg:oci/nginx@1.27` needs
 `bomify-plugin-oci`. The exception is `pkg:bomify-plugin/...`, a plugin
 binary bomify handles itself (see
-[publishing a plugin](https://github.com/alejandro-velasco/bomify/blob/main/plugins/README.md#publishing-a-plugin)).
+[publishing a plugin](https://github.com/platform-tooling/bomify/blob/main/plugins/README.md#publishing-a-plugin)).
 
 ## Commands
 
@@ -139,7 +139,7 @@ Printed by `pull`. A missing key and a zero value are equivalent, so
 | `hash.algorithm` | string | with `hash.value` | Always `SHA-256`. |
 | `hash.value` | string | with `hash.algorithm` | Hex digest. Compared case-insensitively; lowercase by convention. |
 
-Schema: [`result.schema.json`](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/component/v1/result.schema.json).
+Schema: [`result.schema.json`](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/component/v1/result.schema.json).
 
 ### Hashes
 
@@ -175,7 +175,7 @@ the plugin builds, its bytes inline.
 | `*.path` | string | one of `path` and `data` | A file within `--input` holding exactly the blob's bytes. Use it for every blob that's a file there: those are what pull restores `--input` from (see [`component pack`](#component-pack)), and bomify reads a large one, such as an image layer, straight from it. |
 | `*.data` | string | one of `path` and `data` | The blob's bytes, base64, for a blob the plugin builds, such as a config or a manifest; at most 4 MiB, as large as a registry commonly allows a manifest. `pack` writes no files, so a plugin can build only blobs that fit. `plugin.InlineBlob` builds one. |
 
-Schema: [`pack-result.schema.json`](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/component/v1/pack-result.schema.json).
+Schema: [`pack-result.schema.json`](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/component/v1/pack-result.schema.json).
 
 ## Progress
 
@@ -204,7 +204,7 @@ component as pulling, until it exits. `plugin.PullRequest` hands each
 call a `Progress` for this (`plugin.OpenProgress` opens one directly),
 whose `Writer` counts what's written through it.
 
-Schema: [`progress.schema.json`](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/component/v1/progress.schema.json), one line.
+Schema: [`progress.schema.json`](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/component/v1/progress.schema.json), one line.
 
 ## Logging
 

@@ -17,8 +17,8 @@ import (
 	"github.com/package-url/packageurl-go"
 	"sigs.k8s.io/yaml"
 
-	"github.com/alejandro-velasco/bomify/internal/sliceutil"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/internal/sliceutil"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // PropertySources is the property every component in a composed SBOM

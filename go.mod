@@ -1,4 +1,4 @@
-module github.com/alejandro-velasco/bomify
+module github.com/platform-tooling/bomify
 
 go 1.27.0
 

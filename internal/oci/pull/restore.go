@@ -14,11 +14,11 @@ import (
 	"oras.land/oras-go/v2"
 	"oras.land/oras-go/v2/content"
 
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/oci/transfer"
-	"github.com/alejandro-velasco/bomify/internal/parallel"
-	"github.com/alejandro-velasco/bomify/internal/plugin"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/parallel"
+	"github.com/platform-tooling/bomify/internal/plugin"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // restoreOptions are what every restore of a pull shares: where layers

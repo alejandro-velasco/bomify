@@ -6,8 +6,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
-	"github.com/alejandro-velasco/bomify/plugins/bomify-plugin-grype/internal/scan"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/plugins/bomify-plugin-grype/internal/scan"
 )
 
 // NewRootCmd builds the bomify-plugin-grype root command, implementing the

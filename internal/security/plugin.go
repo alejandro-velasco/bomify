@@ -5,8 +5,8 @@ import (
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
 
-	"github.com/alejandro-velasco/bomify/internal/plugin"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/internal/plugin"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // scanComponent invokes the scanning plugin's "security scan" for

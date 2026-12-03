@@ -14,7 +14,7 @@ import (
 	"oras.land/oras-go/v2"
 	"oras.land/oras-go/v2/content/oci"
 
-	"github.com/alejandro-velasco/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
 )
 
 // pushPackage packs a bomify-package-shaped index, of just an SBOM

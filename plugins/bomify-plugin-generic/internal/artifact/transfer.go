@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/alejandro-velasco/bomify/pkg/auth"
-	"github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/pkg/auth"
+	"github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // setAuth adds HTTP Basic auth to req from bomify's shared credential

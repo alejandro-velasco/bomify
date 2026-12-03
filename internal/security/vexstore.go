@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/namedstore"
-	"github.com/alejandro-velasco/bomify/internal/rules"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/namedstore"
+	"github.com/platform-tooling/bomify/internal/rules"
 )
 
 // StoredVEX is one VEX document in a data directory's managed store (see

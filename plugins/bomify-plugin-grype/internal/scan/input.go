@@ -7,7 +7,7 @@ import (
 	"github.com/anchore/grype/grype/vulnerability"
 	"github.com/anchore/syft/syft"
 
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // Input scans the component whose files bomify pulled into dir: it

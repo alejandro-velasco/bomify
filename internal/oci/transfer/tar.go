@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alejandro-velasco/bomify/internal/fsutil"
+	"github.com/platform-tooling/bomify/internal/fsutil"
 )
 
 // WriteTar archives every regular file under dir into w as a tar stream,

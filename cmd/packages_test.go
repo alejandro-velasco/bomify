@@ -11,8 +11,8 @@ import (
 	cdx "github.com/CycloneDX/cyclonedx-go"
 	"github.com/spf13/cobra"
 
-	"github.com/alejandro-velasco/bomify/internal/build"
-	"github.com/alejandro-velasco/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/build"
+	"github.com/platform-tooling/bomify/internal/layout"
 )
 
 func TestPackagesListsSize(t *testing.T) {

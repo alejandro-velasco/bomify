@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alejandro-velasco/bomify/internal/fsutil"
+	"github.com/platform-tooling/bomify/internal/fsutil"
 )
 
 func TestMigrationsReachCurrentVersion(t *testing.T) {

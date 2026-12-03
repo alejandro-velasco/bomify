@@ -11,13 +11,13 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/alejandro-velasco/bomify/internal/build"
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/logging"
-	"github.com/alejandro-velasco/bomify/internal/oci/pull"
-	"github.com/alejandro-velasco/bomify/internal/sbom"
-	"github.com/alejandro-velasco/bomify/internal/security"
-	"github.com/alejandro-velasco/bomify/internal/sliceutil"
+	"github.com/platform-tooling/bomify/internal/build"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/logging"
+	"github.com/platform-tooling/bomify/internal/oci/pull"
+	"github.com/platform-tooling/bomify/internal/sbom"
+	"github.com/platform-tooling/bomify/internal/security"
+	"github.com/platform-tooling/bomify/internal/sliceutil"
 )
 
 const packageShort = "Manage individual bomify packages"

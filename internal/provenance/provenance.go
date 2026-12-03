@@ -21,11 +21,11 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/alejandro-velasco/bomify/internal/buildinfo"
-	"github.com/alejandro-velasco/bomify/internal/fsutil"
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/plugin"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/internal/buildinfo"
+	"github.com/platform-tooling/bomify/internal/fsutil"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/plugin"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 const (
@@ -36,10 +36,10 @@ const (
 	MediaType = pluginlib.InTotoPayloadType
 	// BuildType identifies bomify builds, documenting what their
 	// externalParameters and resolvedDependencies mean.
-	BuildType = "https://github.com/alejandro-velasco/bomify/blob/main/docs/architecture/provenance.md"
+	BuildType = "https://github.com/platform-tooling/bomify/blob/main/docs/architecture/provenance.md"
 	// BuilderID identifies bomify as the builder; runDetails.builder.version
 	// says which version.
-	BuilderID = "https://github.com/alejandro-velasco/bomify"
+	BuilderID = "https://github.com/platform-tooling/bomify"
 	// InvocationIDEnv names the environment variable a CI pipeline sets to
 	// identify its run (e.g. the job's URL) as runDetails.metadata's
 	// invocationId.

@@ -11,10 +11,10 @@ COMMIT     := $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
 DATE       := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 GO_VERSION := $(shell go version | cut -d' ' -f3)
 
-LDFLAGS := -X github.com/alejandro-velasco/bomify/internal/buildinfo.version=$(VERSION) \
-		   -X github.com/alejandro-velasco/bomify/internal/buildinfo.commit=$(COMMIT)   \
-		   -X github.com/alejandro-velasco/bomify/internal/buildinfo.date=$(DATE)       \
-		   -X github.com/alejandro-velasco/bomify/internal/buildinfo.goVersion=$(GO_VERSION)
+LDFLAGS := -X github.com/platform-tooling/bomify/internal/buildinfo.version=$(VERSION) \
+		   -X github.com/platform-tooling/bomify/internal/buildinfo.commit=$(COMMIT)   \
+		   -X github.com/platform-tooling/bomify/internal/buildinfo.date=$(DATE)       \
+		   -X github.com/platform-tooling/bomify/internal/buildinfo.goVersion=$(GO_VERSION)
 
 ################################################################################
 #
@@ -24,7 +24,7 @@ LDFLAGS := -X github.com/alejandro-velasco/bomify/internal/buildinfo.version=$(V
 
 CONTAINER_TOOL ?= docker
 CONTAINER_REGISTRY ?= ghcr.io
-CONTAINER_REPO ?= alejandro-velasco/bomify
+CONTAINER_REPO ?= platform-tooling/bomify
 CONTAINER_TAG ?= latest
 CONTAINER_REF ?= $(CONTAINER_REGISTRY)/$(CONTAINER_REPO):$(CONTAINER_TAG)
 
@@ -43,7 +43,7 @@ CONTAINER_BOMIFY_DIR ?= $(DIST_DIR)/container
 # CONTAINER_PLUGIN_SIGNER is the identity that signed them.
 CONTAINER_PLUGIN_VERSION ?=
 CONTAINER_SIGSTORE_DIGEST ?=
-CONTAINER_PLUGIN_SIGNER ?= https://github.com/alejandro-velasco/bomify/.github/workflows/release.yml@refs/heads/main
+CONTAINER_PLUGIN_SIGNER ?= https://github.com/platform-tooling/bomify/.github/workflows/release.yml@refs/heads/main
 
 ################################################################################
 #
@@ -157,7 +157,7 @@ dist: clean
 
 # PLUGIN_REGISTRY is where push-plugin-packages publishes, and "bomify
 # plugin install" installs from by default: <registry>/<kind>:<version>.
-PLUGIN_REGISTRY ?= ghcr.io/alejandro-velasco/bomify/plugins
+PLUGIN_REGISTRY ?= ghcr.io/platform-tooling/bomify/plugins
 PLUGIN_PACKAGES_DIR := $(DIST_DIR)/plugin-packages
 
 # PREBUILT_PLUGINS_DIR holds every first-party plugin's release binaries

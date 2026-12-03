@@ -10,20 +10,20 @@ import (
 	"github.com/spf13/cobra"
 	"oras.land/oras-go/v2/registry"
 
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/logging"
-	"github.com/alejandro-velasco/bomify/internal/oci/transfer"
-	"github.com/alejandro-velasco/bomify/internal/plugin"
-	"github.com/alejandro-velasco/bomify/internal/plugin/install"
-	"github.com/alejandro-velasco/bomify/internal/prefix"
-	"github.com/alejandro-velasco/bomify/internal/signature"
-	"github.com/alejandro-velasco/bomify/internal/table"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/logging"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/plugin"
+	"github.com/platform-tooling/bomify/internal/plugin/install"
+	"github.com/platform-tooling/bomify/internal/prefix"
+	"github.com/platform-tooling/bomify/internal/signature"
+	"github.com/platform-tooling/bomify/internal/table"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // defaultPluginRegistry is where "bomify plugin install" looks for plugin
 // packages unless --registry says otherwise: <registry>/<name>:<version>.
-const defaultPluginRegistry = "ghcr.io/alejandro-velasco/bomify/plugins"
+const defaultPluginRegistry = "ghcr.io/platform-tooling/bomify/plugins"
 
 // pluginVerifier is the signing plugin "bomify plugin install" verifies
 // signatures with, when it's installed and has a key to verify against.

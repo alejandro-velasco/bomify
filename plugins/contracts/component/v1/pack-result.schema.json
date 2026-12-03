@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://raw.githubusercontent.com/alejandro-velasco/bomify/main/plugins/contracts/component/v1/pack-result.schema.json",
+  "$id": "https://raw.githubusercontent.com/platform-tooling/bomify/main/plugins/contracts/component/v1/pack-result.schema.json",
   "title": "bomify plugin PackResult",
   "description": "The single JSON object a bomify-plugin-<kind> binary must print to stdout on success for its \"pack\" subcommand, per plugins/contracts/component/v1/CONTRACT.md: the component as an OCI artifact in its kind's own registry format, or {} for none. Validate a plugin's actual stdout output (one line, one object) against this schema to check it for structural conformance.",
   "type": "object",

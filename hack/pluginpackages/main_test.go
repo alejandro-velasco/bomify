@@ -9,8 +9,8 @@ import (
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
 
-	"github.com/alejandro-velasco/bomify/internal/plugin"
-	"github.com/alejandro-velasco/bomify/internal/sbom"
+	"github.com/platform-tooling/bomify/internal/plugin"
+	"github.com/platform-tooling/bomify/internal/sbom"
 )
 
 func TestParsePlatforms(t *testing.T) {

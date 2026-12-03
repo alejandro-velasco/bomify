@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alejandro-velasco/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/layout"
 )
 
 // one is a rule's signers when it has just one, unnamed, as "bomify trust

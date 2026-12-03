@@ -9,7 +9,7 @@ bomify is a single static binary. Install it, then
 
 ## Download a release
 
-Each [release](https://github.com/alejandro-velasco/bomify/releases)
+Each [release](https://github.com/platform-tooling/bomify/releases)
 publishes `bomify-<version>-<os>-<arch>` for Linux and macOS (amd64,
 arm64) and `bomify-<version>-windows-amd64.exe`, plus `checksums.txt`.
 
@@ -18,11 +18,11 @@ arm64) and `bomify-<version>-windows-amd64.exe`, plus `checksums.txt`.
 ```sh
 OS=$(uname -s | tr '[:upper:]' '[:lower:]')
 ARCH=$(uname -m); case "$ARCH" in x86_64) ARCH=amd64 ;; aarch64) ARCH=arm64 ;; esac
-VERSION=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/alejandro-velasco/bomify/releases/latest | grep -oE '[^/]+$')
+VERSION=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/platform-tooling/bomify/releases/latest | grep -oE '[^/]+$')
 BINARY="bomify-${VERSION#v}-${OS}-${ARCH}"   # tags are v-prefixed; binary names aren't
 
-curl -LO "https://github.com/alejandro-velasco/bomify/releases/download/${VERSION}/${BINARY}"
-curl -LO "https://github.com/alejandro-velasco/bomify/releases/download/${VERSION}/checksums.txt"
+curl -LO "https://github.com/platform-tooling/bomify/releases/download/${VERSION}/${BINARY}"
+curl -LO "https://github.com/platform-tooling/bomify/releases/download/${VERSION}/checksums.txt"
 grep " ${BINARY}\$" checksums.txt | sha256sum -c -
 
 chmod +x "${BINARY}" && sudo mv "${BINARY}" /usr/local/bin/bomify
@@ -35,7 +35,7 @@ and put it on your `PATH`.
 
 ## Container image
 
-`ghcr.io/alejandro-velasco/bomify` has `bomify` as its entrypoint and
+`ghcr.io/platform-tooling/bomify` has `bomify` as its entrypoint and
 every first-party plugin preinstalled in `/tmp/.bomify/plugins`: its
 release's signed plugin packages, installed as
 [Installing plugins](installing-plugins.md) describes, with the trust
@@ -46,7 +46,7 @@ each came from:
 docker run --rm -it \
   -v "${HOME}/.bomify:/tmp/.bomify" -v "$(pwd)/sbom.json:/tmp/sbom.json" \
   --user "$(id -u):$(id -g)" \
-  ghcr.io/alejandro-velasco/bomify:1.11.0 build /tmp/sbom.json --tag registry.example.com/myapp:1.0
+  ghcr.io/platform-tooling/bomify:1.11.0 build /tmp/sbom.json --tag registry.example.com/myapp:1.0
 ```
 
 Mounting your own data directory, as above, replaces the preinstalled
@@ -58,7 +58,7 @@ plugin install oci`).
 Requires [Go](https://go.dev) (version in `go.mod`):
 
 ```sh
-git clone https://github.com/alejandro-velasco/bomify.git && cd bomify
+git clone https://github.com/platform-tooling/bomify.git && cd bomify
 make build              # ./bin/bomify
 sudo make install-bin   # onto PATH
 bomify version
@@ -73,7 +73,7 @@ first install takes two steps:
 
 1. **Install `sigstore` by digest.** It verifies every other plugin, so
    nothing can verify it yet. Use its line from `plugin-digests.txt` on
-   your [release](https://github.com/alejandro-velasco/bomify/releases):
+   your [release](https://github.com/platform-tooling/bomify/releases):
 
     ```sh
     bomify plugin install sigstore@sha256:<digest>
@@ -82,8 +82,8 @@ first install takes two steps:
 2. **Trust bomify's release workflow, then install the rest:**
 
     ```sh
-    bomify trust create sigstore --match ghcr.io/alejandro-velasco/bomify/plugins \
-      --option certificate-identity=https://github.com/alejandro-velasco/bomify/.github/workflows/release.yml@refs/heads/main \
+    bomify trust create sigstore --match ghcr.io/platform-tooling/bomify/plugins \
+      --option certificate-identity=https://github.com/platform-tooling/bomify/.github/workflows/release.yml@refs/heads/main \
       --option certificate-oidc-issuer=https://token.actions.githubusercontent.com
 
     bomify plugin install oci          # container images

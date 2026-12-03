@@ -4,8 +4,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/alejandro-velasco/bomify/cmd"
-	"github.com/alejandro-velasco/bomify/internal/logging"
+	"github.com/platform-tooling/bomify/cmd"
+	"github.com/platform-tooling/bomify/internal/logging"
 )
 
 func main() {

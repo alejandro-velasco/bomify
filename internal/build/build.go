@@ -13,8 +13,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/alejandro-velasco/bomify/internal/fsutil"
-	"github.com/alejandro-velasco/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/fsutil"
+	"github.com/platform-tooling/bomify/internal/layout"
 )
 
 // RecordManifest hashes the SBOM at sbomPath and copies it verbatim to

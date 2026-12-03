@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/testutil"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/testutil"
 )
 
 // savedCosigned saves buildApp's package signed as each of signers, a

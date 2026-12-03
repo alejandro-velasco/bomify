@@ -1,7 +1,7 @@
 # Architecture
 
 How bomify works internally, for anyone changing it. For using the CLI,
-see the [README](https://github.com/alejandro-velasco/bomify/blob/main/README.md) and [`docs/reference`](https://github.com/alejandro-velasco/bomify/tree/main/docs/reference).
+see the [README](https://github.com/platform-tooling/bomify/blob/main/README.md) and [`docs/reference`](https://github.com/platform-tooling/bomify/tree/main/docs/reference).
 
 ## Mental model
 
@@ -37,7 +37,7 @@ are done by external `bomify-plugin-<kind>` binaries.
   annotation bomify writes to a registry, and how they're versioned.
 
 Diagrams are rendered from the Mermaid sources in
-[`docs/diagrams`](https://github.com/alejandro-velasco/bomify/tree/main/docs/diagrams); after editing a `.mmd`, run `make
+[`docs/diagrams`](https://github.com/platform-tooling/bomify/tree/main/docs/diagrams); after editing a `.mmd`, run `make
 diagrams`.
 
 ## Design principles

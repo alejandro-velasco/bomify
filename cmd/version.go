@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/alejandro-velasco/bomify/internal/buildinfo"
+	"github.com/platform-tooling/bomify/internal/buildinfo"
 
 	"github.com/spf13/cobra"
 )

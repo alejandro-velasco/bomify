@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
 	intoto "github.com/in-toto/attestation/go/v1"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 	"github.com/sigstore/sigstore-go/pkg/bundle"
 	"github.com/sigstore/sigstore-go/pkg/sign"
 	"github.com/sigstore/sigstore/pkg/cryptoutils"

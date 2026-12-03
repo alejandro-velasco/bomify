@@ -15,7 +15,7 @@ A model is a component in either of two ways:
 - **From the Hugging Face Hub**, as a `pkg:huggingface` component, which
   push publishes as a [ModelPack](https://github.com/modelpack/model-spec)
   artifact, each file a layer titled with its path (see
-  [bomify-plugin-huggingface](https://github.com/alejandro-velasco/bomify/tree/main/plugins/bomify-plugin-huggingface)).
+  [bomify-plugin-huggingface](https://github.com/platform-tooling/bomify/tree/main/plugins/bomify-plugin-huggingface)).
 - **Already published as an OCI artifact**, as a `pkg:oci` component,
   kept as it is:
 
@@ -77,7 +77,7 @@ bomify sbom compose bomify.yaml -o llm-serving.cdx.json
 
 The SBOM lists four components: the chart, the vLLM engine and router
 images it renders, and the model. It's
-[`testdata/llm-serving.cdx.json`](https://github.com/alejandro-velasco/bomify/blob/main/testdata/llm-serving.cdx.json).
+[`testdata/llm-serving.cdx.json`](https://github.com/platform-tooling/bomify/blob/main/testdata/llm-serving.cdx.json).
 See [composing a multi-medium package](composing-a-multi-medium-package.md)
 for the composition file's options.
 

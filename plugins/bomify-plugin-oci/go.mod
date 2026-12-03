@@ -1,12 +1,12 @@
-module github.com/alejandro-velasco/bomify/plugins/bomify-plugin-oci
+module github.com/platform-tooling/bomify/plugins/bomify-plugin-oci
 
 go 1.27.0
 
-replace github.com/alejandro-velasco/bomify => ../..
+replace github.com/platform-tooling/bomify => ../..
 
 require (
 	github.com/CycloneDX/cyclonedx-go v0.12.0
-	github.com/alejandro-velasco/bomify v0.0.0-00010101000000-000000000000
+	github.com/platform-tooling/bomify v0.0.0-00010101000000-000000000000
 	github.com/google/go-containerregistry v0.22.1
 	github.com/opencontainers/go-digest v1.0.0
 	github.com/opencontainers/image-spec v1.1.1

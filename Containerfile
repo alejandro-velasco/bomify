@@ -57,9 +57,9 @@ RUN mkdir -p bin \
 FROM base AS plugins-release
 
 ARG PLUGIN_VERSION=
-ARG PLUGIN_REGISTRY=ghcr.io/alejandro-velasco/bomify/plugins
+ARG PLUGIN_REGISTRY=ghcr.io/platform-tooling/bomify/plugins
 ARG SIGSTORE_DIGEST=
-ARG PLUGIN_SIGNER=https://github.com/alejandro-velasco/bomify/.github/workflows/release.yml@refs/heads/main
+ARG PLUGIN_SIGNER=https://github.com/platform-tooling/bomify/.github/workflows/release.yml@refs/heads/main
 
 RUN BOMIFY=/usr/local/bin/bomify BOMIFY_DATA_DIR=/out/.bomify bash hack/install-release-plugins.sh
 

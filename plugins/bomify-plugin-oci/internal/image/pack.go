@@ -10,7 +10,7 @@ import (
 	"github.com/google/go-containerregistry/pkg/v1/types"
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 
-	"github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // Pack describes the image of the OCI image layout a prior Pull wrote into

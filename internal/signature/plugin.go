@@ -3,8 +3,8 @@ package signature
 import (
 	"log/slog"
 
-	"github.com/alejandro-velasco/bomify/internal/plugin"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/internal/plugin"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // signPayload invokes the signing plugin's "signature sign" over the payload

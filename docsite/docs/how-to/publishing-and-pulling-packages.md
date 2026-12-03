@@ -28,7 +28,7 @@ one). Registries you haven't logged into with bomify fall back to your
 !!! note "TLS only"
     bomify only uses HTTPS. Trust a self-signed certificate in the OS
     first, or use the throwaway registry in
-    [`deploy/registry/`](https://github.com/alejandro-velasco/bomify/tree/main/deploy/registry).
+    [`deploy/registry/`](https://github.com/platform-tooling/bomify/tree/main/deploy/registry).
 
 ## 2. Tag with the destination
 

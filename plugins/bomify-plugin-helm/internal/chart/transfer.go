@@ -18,8 +18,8 @@ import (
 	repo "helm.sh/helm/v4/pkg/repo/v1"
 	"sigs.k8s.io/yaml"
 
-	"github.com/alejandro-velasco/bomify/pkg/auth"
-	"github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/pkg/auth"
+	"github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // newRegistryClient is a var — rather than a plain func — solely so tests

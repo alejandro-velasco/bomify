@@ -12,8 +12,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/alejandro-velasco/bomify/internal/oci/push"
-	"github.com/alejandro-velasco/bomify/internal/security"
+	"github.com/platform-tooling/bomify/internal/oci/push"
+	"github.com/platform-tooling/bomify/internal/security"
 )
 
 const pushShort = "Publish a bomify package to an OCI registry"

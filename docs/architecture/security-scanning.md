@@ -169,7 +169,7 @@ unless asked.
 
 ![Scanning on pull](../diagrams/scanning.svg)
 
-*Source: [`docs/diagrams/scanning.mmd`](https://github.com/alejandro-velasco/bomify/blob/main/docs/diagrams/scanning.mmd)*
+*Source: [`docs/diagrams/scanning.mmd`](https://github.com/platform-tooling/bomify/blob/main/docs/diagrams/scanning.mmd)*
 
 ## Reports in a registry
 

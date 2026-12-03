@@ -12,8 +12,8 @@ import (
 	"github.com/vbauerster/mpb/v8"
 	"github.com/vbauerster/mpb/v8/decor"
 
-	"github.com/alejandro-velasco/bomify/internal/logging"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/internal/logging"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 func TestProgressFuncCompletesBarOnFullWrite(t *testing.T) {

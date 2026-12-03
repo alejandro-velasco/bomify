@@ -10,7 +10,7 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	"github.com/alejandro-velasco/bomify/internal/auth"
+	"github.com/platform-tooling/bomify/internal/auth"
 )
 
 const loginShort = "Log in to an OCI registry, or store credentials for another host"

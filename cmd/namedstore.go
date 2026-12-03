@@ -5,9 +5,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/alejandro-velasco/bomify/internal/logging"
-	"github.com/alejandro-velasco/bomify/internal/namedstore"
-	"github.com/alejandro-velasco/bomify/internal/table"
+	"github.com/platform-tooling/bomify/internal/logging"
+	"github.com/platform-tooling/bomify/internal/namedstore"
+	"github.com/platform-tooling/bomify/internal/table"
 )
 
 // commandHelp is one command's help text.

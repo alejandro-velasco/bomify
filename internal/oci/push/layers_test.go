@@ -20,9 +20,9 @@ import (
 	"oras.land/oras-go/v2/content/file"
 	"oras.land/oras-go/v2/content/oci"
 
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/oci/pull"
-	"github.com/alejandro-velasco/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/oci/pull"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
 )
 
 // dataComponent is packaged in bomify's own format: it's no model, and

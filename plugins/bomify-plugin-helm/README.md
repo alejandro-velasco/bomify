@@ -3,18 +3,18 @@
 bomify's plugin for Helm charts. It implements two independent contracts:
 
 - **SBOM generation** (`sbom generate`,
-  [contract](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/sbom/v1/CONTRACT.md)):
+  [contract](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/sbom/v1/CONTRACT.md)):
   renders a chart and reports every image it references. List it as a
   `helm` source in a `bomify sbom compose` file, or run it yourself.
 - **Component** (`component pull|pack`,
-  [contract](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/component/v1/CONTRACT.md)):
+  [contract](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/component/v1/CONTRACT.md)):
   fetches `pkg:helm/...` charts, and packs them as `helm push` stores a
   chart. `bomify build` and `bomify push` call it; you normally don't.
 
 ## SBOM generation
 
 List the chart as a `medium: helm` source in a
-[`bomify sbom compose`](https://github.com/alejandro-velasco/bomify/blob/main/docs/reference/bomify_sbom_compose.md)
+[`bomify sbom compose`](https://github.com/platform-tooling/bomify/blob/main/docs/reference/bomify_sbom_compose.md)
 file, with the options below. To run the plugin directly, from
 `<data-dir>/plugins`, put them in an options file:
 

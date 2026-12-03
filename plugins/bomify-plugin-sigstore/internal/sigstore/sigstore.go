@@ -22,9 +22,9 @@ import (
 	"os"
 	"time"
 
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
 	intoto "github.com/in-toto/attestation/go/v1"
 	"github.com/opencontainers/go-digest"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 	"github.com/sigstore/sigstore-go/pkg/bundle"
 	"github.com/sigstore/sigstore-go/pkg/root"
 	"github.com/sigstore/sigstore-go/pkg/sign"

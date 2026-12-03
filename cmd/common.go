@@ -10,13 +10,13 @@ import (
 	"golang.org/x/sync/errgroup"
 	"oras.land/oras-go/v2/registry/remote"
 
-	"github.com/alejandro-velasco/bomify/internal/auth"
-	"github.com/alejandro-velasco/bomify/internal/build"
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/plugin"
-	"github.com/alejandro-velasco/bomify/internal/sbom"
-	"github.com/alejandro-velasco/bomify/internal/sliceutil"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/internal/auth"
+	"github.com/platform-tooling/bomify/internal/build"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/plugin"
+	"github.com/platform-tooling/bomify/internal/sbom"
+	"github.com/platform-tooling/bomify/internal/sliceutil"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // forEachComponent calls fn for every component in the SBOM at sbomPath,

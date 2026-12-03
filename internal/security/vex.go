@@ -8,9 +8,9 @@ import (
 	"slices"
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
-	"github.com/alejandro-velasco/bomify/internal/fsutil"
-	"github.com/alejandro-velasco/bomify/internal/sliceutil"
 	"github.com/openvex/go-vex/pkg/vex"
+	"github.com/platform-tooling/bomify/internal/fsutil"
+	"github.com/platform-tooling/bomify/internal/sliceutil"
 )
 
 // VEX is a set of Vulnerability Exploitability eXchange statements, from

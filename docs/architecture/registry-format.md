@@ -22,13 +22,13 @@ digest.
 
 ![A package's index in a registry](../diagrams/registry-layout.svg)
 
-*Source: [`docs/diagrams/registry-layout.mmd`](https://github.com/alejandro-velasco/bomify/blob/main/docs/diagrams/registry-layout.mmd)*
+*Source: [`docs/diagrams/registry-layout.mmd`](https://github.com/platform-tooling/bomify/blob/main/docs/diagrams/registry-layout.mmd)*
 
 | Part | Type | Holds |
 | --- | --- | --- |
 | Index | artifact type `application/vnd.bomify.package.v1+json` | The SBOM manifest, then each component's manifest, once each, in the SBOM's order. Annotated `org.opencontainers.image.created` with the SBOM's `metadata.timestamp` in UTC (RFC 3339), or the Unix epoch without one, so pushing an unchanged package gives the same digest. |
 | SBOM manifest | artifact type `application/vnd.bomify.sbom.v1+json`, on the manifest and its index entry | Config: the package's CycloneDX SBOM (`application/vnd.cyclonedx+json` or `+xml`), as `bomify build` assembled it. Layers: the [files map](#files-map), then the [extra files](#files-map) it names. |
-| Component manifests | their own | One per component, its index entry annotated `land.bomify.purl` and carrying its artifact type, if any. In the component's own registry format where its plugin has one (see [`component pack`](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/component/v1/CONTRACT.md#component-pack)), such as an image or a Helm chart, as it is; a model as [ModelPack](#modelpack); anything else in [bomify's format](#bomifys-component-format). |
+| Component manifests | their own | One per component, its index entry annotated `land.bomify.purl` and carrying its artifact type, if any. In the component's own registry format where its plugin has one (see [`component pack`](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/component/v1/CONTRACT.md#component-pack)), such as an image or a Helm chart, as it is; a model as [ModelPack](#modelpack); anything else in [bomify's format](#bomifys-component-format). |
 
 No manifest bomify builds is annotated with the time it was built, so an
 unchanged component gives the same manifest in every package.
@@ -151,7 +151,7 @@ an `org.opencontainers.image.created` annotation.
 A signed referrer takes the signing plugin's artifact and media types,
 its ecosystem's standard ones, so that ecosystem's own tools (e.g.
 `cosign`) find it; see the signing contract's
-[`artifactType`](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/signing/v1/CONTRACT.md).
+[`artifactType`](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/signing/v1/CONTRACT.md).
 bomify tells a provenance attestation apart by its
 `land.bomify.attestation.predicateType` annotation instead.
 

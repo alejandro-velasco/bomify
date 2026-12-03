@@ -12,8 +12,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/alejandro-velasco/bomify/internal/fsutil"
-	"github.com/alejandro-velasco/bomify/internal/prefix"
+	"github.com/platform-tooling/bomify/internal/fsutil"
+	"github.com/platform-tooling/bomify/internal/prefix"
 )
 
 // File is one rule file: a JSON array of R, at most one rule per Key.

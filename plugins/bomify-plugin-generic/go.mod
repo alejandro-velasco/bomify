@@ -1,12 +1,12 @@
-module github.com/alejandro-velasco/bomify/plugins/bomify-plugin-generic
+module github.com/platform-tooling/bomify/plugins/bomify-plugin-generic
 
 go 1.27.0
 
-replace github.com/alejandro-velasco/bomify => ../..
+replace github.com/platform-tooling/bomify => ../..
 
 require (
 	github.com/CycloneDX/cyclonedx-go v0.12.0
-	github.com/alejandro-velasco/bomify v0.0.0-00010101000000-000000000000
+	github.com/platform-tooling/bomify v0.0.0-00010101000000-000000000000
 	github.com/package-url/packageurl-go v0.1.7
 	github.com/spf13/cobra v1.10.2
 )

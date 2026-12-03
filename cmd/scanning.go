@@ -14,13 +14,13 @@ import (
 	"github.com/spf13/cobra"
 	"oras.land/oras-go/v2"
 
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/oci/transfer"
-	"github.com/alejandro-velasco/bomify/internal/plugin"
-	"github.com/alejandro-velasco/bomify/internal/security"
-	"github.com/alejandro-velasco/bomify/internal/signature"
-	"github.com/alejandro-velasco/bomify/internal/sliceutil"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/plugin"
+	"github.com/platform-tooling/bomify/internal/security"
+	"github.com/platform-tooling/bomify/internal/signature"
+	"github.com/platform-tooling/bomify/internal/sliceutil"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // gateFlags are the --fail-on/--ignore/--vex flags, plus a skip flag,

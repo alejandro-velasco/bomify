@@ -9,10 +9,10 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/vbauerster/mpb/v8/decor"
 
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/oci/pull"
-	"github.com/alejandro-velasco/bomify/internal/signature"
-	"github.com/alejandro-velasco/bomify/internal/table"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/oci/pull"
+	"github.com/platform-tooling/bomify/internal/signature"
+	"github.com/platform-tooling/bomify/internal/table"
 )
 
 const componentShort = "List and pull the components of a package in an OCI registry"

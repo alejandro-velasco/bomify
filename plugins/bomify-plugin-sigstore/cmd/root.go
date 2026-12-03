@@ -7,8 +7,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
-	"github.com/alejandro-velasco/bomify/plugins/bomify-plugin-sigstore/internal/sigstore"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/plugins/bomify-plugin-sigstore/internal/sigstore"
 )
 
 // NewRootCmd builds the bomify-plugin-sigstore root command, implementing

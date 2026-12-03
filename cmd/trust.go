@@ -8,9 +8,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/alejandro-velasco/bomify/internal/rules"
-	"github.com/alejandro-velasco/bomify/internal/signature"
-	"github.com/alejandro-velasco/bomify/internal/table"
+	"github.com/platform-tooling/bomify/internal/rules"
+	"github.com/platform-tooling/bomify/internal/signature"
+	"github.com/platform-tooling/bomify/internal/table"
 )
 
 const trustShort = "Manage signature verification rules for bomify pull and load"

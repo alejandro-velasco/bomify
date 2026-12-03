@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
-	"github.com/alejandro-velasco/bomify/internal/sliceutil"
-	"github.com/alejandro-velasco/bomify/internal/table"
+	"github.com/platform-tooling/bomify/internal/sliceutil"
+	"github.com/platform-tooling/bomify/internal/table"
 )
 
 // Severity is a vulnerability severity bomify can gate on, ordered from

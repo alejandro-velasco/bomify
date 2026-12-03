@@ -9,11 +9,11 @@ import (
 	cdx "github.com/CycloneDX/cyclonedx-go"
 	"github.com/spf13/cobra"
 
-	"github.com/alejandro-velasco/bomify/internal/build"
-	"github.com/alejandro-velasco/bomify/internal/logging"
-	"github.com/alejandro-velasco/bomify/internal/plugin"
-	"github.com/alejandro-velasco/bomify/internal/plugin/install"
-	"github.com/alejandro-velasco/bomify/internal/provenance"
+	"github.com/platform-tooling/bomify/internal/build"
+	"github.com/platform-tooling/bomify/internal/logging"
+	"github.com/platform-tooling/bomify/internal/plugin"
+	"github.com/platform-tooling/bomify/internal/plugin/install"
+	"github.com/platform-tooling/bomify/internal/provenance"
 )
 
 const buildShort = "Build the package described by a CycloneDX SBOM"

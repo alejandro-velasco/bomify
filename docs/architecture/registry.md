@@ -1,14 +1,14 @@
 # Push and pull
 
-[`internal/oci/push`](https://github.com/alejandro-velasco/bomify/tree/main/internal/oci/push) and
-[`internal/oci/pull`](https://github.com/alejandro-velasco/bomify/tree/main/internal/oci/pull) store a package as an OCI
+[`internal/oci/push`](https://github.com/platform-tooling/bomify/tree/main/internal/oci/push) and
+[`internal/oci/pull`](https://github.com/platform-tooling/bomify/tree/main/internal/oci/pull) store a package as an OCI
 image index of the SBOM's manifest and each component's own, all in the
 tag's repository (every type and annotation is listed in
 [Registry format](registry-format.md)):
 
 ![Bomify package to OCI index mapping](../diagrams/oci-artifact.svg)
 
-*Source: [`docs/diagrams/oci-artifact.mmd`](https://github.com/alejandro-velasco/bomify/blob/main/docs/diagrams/oci-artifact.mmd)*
+*Source: [`docs/diagrams/oci-artifact.mmd`](https://github.com/platform-tooling/bomify/blob/main/docs/diagrams/oci-artifact.mmd)*
 
 `push` plans each component first (`push.planComponent`), asking its
 plugin's `component pack` (`transfer.Options.Pack`, which `cmd` points at
@@ -45,7 +45,7 @@ OCI referrers of the index, so none changes the package digest.
 
 ![Signature referrers in a registry](../diagrams/registry-signatures.svg)
 
-*Source: [`docs/diagrams/registry-signatures.mmd`](https://github.com/alejandro-velasco/bomify/blob/main/docs/diagrams/registry-signatures.mmd)*
+*Source: [`docs/diagrams/registry-signatures.mmd`](https://github.com/platform-tooling/bomify/blob/main/docs/diagrams/registry-signatures.mmd)*
 
 With `transfer.Options.ComponentTarget` set, as `bomify push` sets it
 unless `--skip-component-repositories`, push then tags each component
@@ -84,7 +84,7 @@ index, the SBOM, and the files map.
 
 ## Save and load
 
-`bomify save`/`load` ([`internal/oci/save`](https://github.com/alejandro-velasco/bomify/tree/main/internal/oci/save)) run
+`bomify save`/`load` ([`internal/oci/save`](https://github.com/platform-tooling/bomify/tree/main/internal/oci/save)) run
 `push`/`pull` unchanged against a local OCI image layout instead of a
 registry, then tar or untar it. Shared components are stored once, and
 signatures and report referrers travel inside the tarball, so `load`
@@ -96,13 +96,13 @@ holds.
 
 ![Save and load flow](../diagrams/save-load.svg)
 
-*Source: [`docs/diagrams/save-load.mmd`](https://github.com/alejandro-velasco/bomify/blob/main/docs/diagrams/save-load.mmd)*
+*Source: [`docs/diagrams/save-load.mmd`](https://github.com/platform-tooling/bomify/blob/main/docs/diagrams/save-load.mmd)*
 
 ## Credentials
 
-[`internal/auth`](https://github.com/alejandro-velasco/bomify/tree/main/internal/auth) is the one source of registry
+[`internal/auth`](https://github.com/platform-tooling/bomify/tree/main/internal/auth) is the one source of registry
 credentials, for `login`/`logout`, `push`/`pull`, and plugins through
-[`pkg/auth`](https://github.com/alejandro-velasco/bomify/tree/main/pkg/auth). `login`/`logout` write only
+[`pkg/auth`](https://github.com/platform-tooling/bomify/tree/main/pkg/auth). `login`/`logout` write only
 `<dataDir>/conf/auth.json`, a Docker-format config backed by the native
 credential store as Docker's is. Reads try it first, then Docker's own
 `config.json`, so an existing `docker login` still works and `bomify

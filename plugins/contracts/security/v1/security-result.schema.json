@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://raw.githubusercontent.com/alejandro-velasco/bomify/main/plugins/contracts/security/v1/security-result.schema.json",
+  "$id": "https://raw.githubusercontent.com/platform-tooling/bomify/main/plugins/contracts/security/v1/security-result.schema.json",
   "title": "bomify plugin SecurityResult",
   "description": "The single JSON object a bomify-plugin-<type> binary must print to stdout on success for its \"security scan\" subcommand, per plugins/contracts/security/v1/CONTRACT.md. Its vulnerabilities and components are CycloneDX's own objects, referenced from CycloneDX's schema (1.7's definitions); this one adds only the bomify-specific requirements.",
   "type": "object",

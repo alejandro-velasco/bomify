@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alejandro-velasco/bomify/internal/build"
-	"github.com/alejandro-velasco/bomify/internal/oci/save"
-	"github.com/alejandro-velasco/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/build"
+	"github.com/platform-tooling/bomify/internal/oci/save"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
 )
 
 // TestSaveLoadCarriesSignature proves a signature made by `bomify save

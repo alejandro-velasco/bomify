@@ -1,11 +1,11 @@
-module github.com/alejandro-velasco/bomify/plugins/bomify-plugin-sigstore
+module github.com/platform-tooling/bomify/plugins/bomify-plugin-sigstore
 
 go 1.27.0
 
-replace github.com/alejandro-velasco/bomify => ../..
+replace github.com/platform-tooling/bomify => ../..
 
 require (
-	github.com/alejandro-velasco/bomify v0.0.0-00010101000000-000000000000
+	github.com/platform-tooling/bomify v0.0.0-00010101000000-000000000000
 	github.com/in-toto/attestation v1.2.0
 	github.com/opencontainers/go-digest v1.0.0
 	github.com/sigstore/protobuf-specs v0.5.2

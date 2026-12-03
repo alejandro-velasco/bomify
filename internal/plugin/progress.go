@@ -3,7 +3,7 @@ package plugin
 import (
 	"encoding/json"
 
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // Tracker shows plugin pulls as they run, with the progress each plugin

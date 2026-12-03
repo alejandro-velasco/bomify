@@ -11,8 +11,8 @@ import (
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
 
-	"github.com/alejandro-velasco/bomify/internal/testutil"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/internal/testutil"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 func TestFindChecksContractVersion(t *testing.T) {

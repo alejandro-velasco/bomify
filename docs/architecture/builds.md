@@ -24,4 +24,4 @@ would be deleted as unreachable. `Prune` reports such manifests in
 
 ![Pruning reachability walk](../diagrams/prune.svg)
 
-*Source: [`docs/diagrams/prune.mmd`](https://github.com/alejandro-velasco/bomify/blob/main/docs/diagrams/prune.mmd)*
+*Source: [`docs/diagrams/prune.mmd`](https://github.com/platform-tooling/bomify/blob/main/docs/diagrams/prune.mmd)*

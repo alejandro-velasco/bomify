@@ -36,7 +36,7 @@ import (
 	cdx "github.com/CycloneDX/cyclonedx-go"
 	"github.com/package-url/packageurl-go"
 
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // binaryPrefix precedes the kind in a plugin's executable name.

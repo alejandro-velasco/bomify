@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alejandro-velasco/bomify/internal/testutil"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/internal/testutil"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // TestSBOMCallsParseWithPkgPlugin makes every SBOM generation call bomify

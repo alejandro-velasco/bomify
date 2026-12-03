@@ -14,8 +14,8 @@ import (
 	"oras.land/oras-go/v2"
 	"oras.land/oras-go/v2/content"
 
-	"github.com/alejandro-velasco/bomify/internal/oci/save"
-	"github.com/alejandro-velasco/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/oci/save"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
 )
 
 // Result is what Sign signed for one reference.

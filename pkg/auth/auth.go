@@ -15,7 +15,7 @@ import (
 
 	orasauth "oras.land/oras-go/v2/registry/remote/auth"
 
-	internalauth "github.com/alejandro-velasco/bomify/internal/auth"
+	internalauth "github.com/platform-tooling/bomify/internal/auth"
 )
 
 // Get returns just the username and secret stored for serverURL, or two

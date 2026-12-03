@@ -2,7 +2,7 @@ package plugin
 
 import (
 	cdx "github.com/CycloneDX/cyclonedx-go"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 
 	"log/slog"
 )

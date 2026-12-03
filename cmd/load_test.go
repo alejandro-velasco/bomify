@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alejandro-velasco/bomify/internal/build"
+	"github.com/platform-tooling/bomify/internal/build"
 )
 
 // TestLoadQuiet covers "bomify load --quiet": stdout carries nothing but

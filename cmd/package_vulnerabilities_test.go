@@ -10,8 +10,8 @@ import (
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
 
-	"github.com/alejandro-velasco/bomify/internal/security"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/internal/security"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // writeVulnerabilityReportFixture writes component's vulnerability

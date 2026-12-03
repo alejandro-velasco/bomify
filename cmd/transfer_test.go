@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/testutil"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/testutil"
 )
 
 // TestSavePacksWithComponentPlugins covers how save, as push, packages

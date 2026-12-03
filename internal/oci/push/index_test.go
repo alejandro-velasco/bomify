@@ -19,10 +19,10 @@ import (
 	"oras.land/oras-go/v2/content"
 	"oras.land/oras-go/v2/content/oci"
 
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/oci/pull"
-	"github.com/alejandro-velasco/bomify/internal/oci/transfer"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/oci/pull"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // The components fakePacker packs: imageComponent as the image in the OCI

@@ -2,23 +2,23 @@
 
 A plugin reports the contract versions it speaks with
 `bomify-plugin-<kind> contract` (see
-[contract versions](https://github.com/alejandro-velasco/bomify/blob/main/plugins/README.md#contract-versions)).
+[contract versions](https://github.com/platform-tooling/bomify/blob/main/plugins/README.md#contract-versions)).
 
 The spec for a `bomify-plugin-<kind>` binary's **SBOM generation**
 subcommand, `sbom generate`. Here `<kind>` names a
 deployment medium (e.g. `helm`). It's independent of the
-[component](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/component/v1/CONTRACT.md),
-[security scanning](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/security/v1/CONTRACT.md),
-and [signing](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/signing/v1/CONTRACT.md)
+[component](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/component/v1/CONTRACT.md),
+[security scanning](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/security/v1/CONTRACT.md),
+and [signing](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/signing/v1/CONTRACT.md)
 contracts.
 
 A Go plugin gets all of this from
-[`pkg/plugin`](https://github.com/alejandro-velasco/bomify/tree/main/pkg/plugin)'s
+[`pkg/plugin`](https://github.com/platform-tooling/bomify/tree/main/pkg/plugin)'s
 `SBOMCommand`, which also checks its own output against the rules below.
 
 ## Naming and discovery
 
-As for the [component contract](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/component/v1/CONTRACT.md#naming-and-discovery):
+As for the [component contract](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/component/v1/CONTRACT.md#naming-and-discovery):
 `bomify-plugin-<kind>` (`.exe` on Windows), installed in
 `<data-dir>/plugins`.
 
@@ -53,7 +53,7 @@ stderr is free for logs and the error. Nothing else may go to stdout.
 
 The SBOM is the part of a CycloneDX BOM bomify reads, each object
 CycloneDX's own, following these rules.
-[`generate-output.schema.json`](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/sbom/v1/generate-output.schema.json)
+[`generate-output.schema.json`](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/sbom/v1/generate-output.schema.json)
 expresses them, referencing
 [CycloneDX's schema](https://cyclonedx.org/schema/bom-1.7.schema.json)
 for the objects rather than restating it. bomify reads the SBOM with

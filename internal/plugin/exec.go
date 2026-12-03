@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/logging"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/logging"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // Invoke runs the plugin binary at path with args and returns its stdout

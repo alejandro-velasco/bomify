@@ -5,7 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/alejandro-velasco/bomify/internal/build"
+	"github.com/platform-tooling/bomify/internal/build"
 )
 
 const tagShort = "Create a new tag pointing at an existing package"

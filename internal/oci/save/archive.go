@@ -10,7 +10,7 @@ import (
 
 	"oras.land/oras-go/v2/content/oci"
 
-	"github.com/alejandro-velasco/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
 )
 
 // Archive is a save tarball staged as an OCI image-layout directory,

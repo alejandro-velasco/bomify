@@ -5,7 +5,7 @@ name: Release
 # keyless as this workflow, so the signer identity users trust for
 # bomify's own plugins names the release specifically —
 #
-#   https://github.com/alejandro-velasco/bomify/.github/workflows/release.yml@refs/heads/main
+#   https://github.com/platform-tooling/bomify/.github/workflows/release.yml@refs/heads/main
 #
 # — not the workflow that builds every push and pull request (see
 # plugins/README.md#installing-plugins). A workflow_run workflow always

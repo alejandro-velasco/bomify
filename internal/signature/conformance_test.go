@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/alejandro-velasco/bomify/internal/testutil"
+	"github.com/platform-tooling/bomify/internal/testutil"
 )
 
 // TestCallsParseWithPkgPlugin makes every signing contract call bomify

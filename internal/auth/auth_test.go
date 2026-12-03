@@ -15,7 +15,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/alejandro-velasco/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/layout"
 
 	"oras.land/oras-go/v2/registry"
 	"oras.land/oras-go/v2/registry/remote"

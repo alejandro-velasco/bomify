@@ -8,14 +8,14 @@ import (
 	cdx "github.com/CycloneDX/cyclonedx-go"
 	"github.com/spf13/cobra"
 
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/logging"
-	"github.com/alejandro-velasco/bomify/internal/oci/transfer"
-	"github.com/alejandro-velasco/bomify/internal/plugin"
-	"github.com/alejandro-velasco/bomify/internal/prefix"
-	"github.com/alejandro-velasco/bomify/internal/security"
-	"github.com/alejandro-velasco/bomify/internal/signature"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/logging"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/plugin"
+	"github.com/platform-tooling/bomify/internal/prefix"
+	"github.com/platform-tooling/bomify/internal/security"
+	"github.com/platform-tooling/bomify/internal/signature"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // transferFlags are the flags every command moving whole packages shares:

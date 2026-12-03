@@ -1,22 +1,22 @@
 # Data directory
 
 Everything lives under one directory (`~/.bomify`, or `--data-dir`).
-Every path is derived in [`internal/layout`](https://github.com/alejandro-velasco/bomify/tree/main/internal/layout) and
+Every path is derived in [`internal/layout`](https://github.com/platform-tooling/bomify/tree/main/internal/layout) and
 nowhere else.
 
 ![Data directory layout](../diagrams/data-directory.svg)
 
-*Source: [`docs/diagrams/data-directory.mmd`](https://github.com/alejandro-velasco/bomify/blob/main/docs/diagrams/data-directory.mmd)*
+*Source: [`docs/diagrams/data-directory.mmd`](https://github.com/platform-tooling/bomify/blob/main/docs/diagrams/data-directory.mmd)*
 
 - **`version.json`** is the directory's version (see
   [Versioning](#versioning)).
 - **`manifests/<hash>.json`** holds two kinds of record, told apart by
   hash space:
   - a build's manifest: the SBOM copied verbatim, keyed by its SHA-256
-    ([`internal/build`](https://github.com/alejandro-velasco/bomify/tree/main/internal/build)). Tags point at these.
+    ([`internal/build`](https://github.com/platform-tooling/bomify/tree/main/internal/build)). Tags point at these.
   - a component's pull manifest: its SBOM entry with the computed hash
     merged in, keyed by `layout.PurlHash`
-    ([`internal/plugin`](https://github.com/alejandro-velasco/bomify/tree/main/internal/plugin)). This is what lets an
+    ([`internal/plugin`](https://github.com/platform-tooling/bomify/tree/main/internal/plugin)). This is what lets an
     identical component be reused across builds. `internal/oci/pull`
     writes one for every component it restores, too.
 - **`layers/<purlHash>/`** is a component's pulled content.
@@ -29,9 +29,9 @@ nowhere else.
 - **`package/repositories.json`** maps `repo -> tag -> sbom hash`.
 - **`conf/*.json`** are the rule files: `trust.json` (signature
   verification) and `scan.json` (scan policy). Both go through
-  [`internal/rules`](https://github.com/alejandro-velasco/bomify/tree/main/internal/rules): a JSON array with one rule per
+  [`internal/rules`](https://github.com/platform-tooling/bomify/tree/main/internal/rules): a JSON array with one rule per
   identity, written atomically, resolved by the most specific
-  `/`-segment prefix match ([`internal/prefix`](https://github.com/alejandro-velasco/bomify/tree/main/internal/prefix)).
+  `/`-segment prefix match ([`internal/prefix`](https://github.com/platform-tooling/bomify/tree/main/internal/prefix)).
 - **`conf/signers.json`** is the named signers `push`/`save --sign`
   use (`bomify signer create`): each a signing plugin and its options,
   such as a private key's path, never key material. It's stored with
@@ -40,7 +40,7 @@ nowhere else.
 - **`conf/auth.json`** is registry credentials, in Docker's
   `config.json` format (see [Credentials](registry.md#credentials)).
 - **`vex/` and `keys/`** are named, content-addressed stores
-  ([`internal/namedstore`](https://github.com/alejandro-velasco/bomify/tree/main/internal/namedstore)): `<sha256><ext>`
+  ([`internal/namedstore`](https://github.com/platform-tooling/bomify/tree/main/internal/namedstore)): `<sha256><ext>`
   copies plus an `index.json` of names. Rules refer to entries by name,
   so they survive the original files moving. Re-adding a name is the
   only way to change its content, a copy is deleted once no name uses
@@ -67,7 +67,7 @@ file, never a corrupt one, and a missing file just means redo.
 
 `version.json` records which version of this layout the directory is
 in. Every command that uses the directory checks it first
-([`layout.CheckVersion`](https://github.com/alejandro-velasco/bomify/blob/main/internal/layout/version.go));
+([`layout.CheckVersion`](https://github.com/platform-tooling/bomify/blob/main/internal/layout/version.go));
 `version`, `help`, `completion`, and docs generation skip the check.
 
 | Directory | bomify |
@@ -80,7 +80,7 @@ in. Every command that uses the directory checks it first
 
 Build tooling that puts files into a data directory before bomify has
 run starts it with `version.json` first, through `init_data_dir` in
-[`hack/common.sh`](https://github.com/alejandro-velasco/bomify/blob/main/hack/common.sh):
+[`hack/common.sh`](https://github.com/platform-tooling/bomify/blob/main/hack/common.sh):
 `make install-plugins` (and so a container image built from a checkout)
 and `hack/push-plugin-packages.sh`.
 

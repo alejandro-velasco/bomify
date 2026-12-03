@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alejandro-velasco/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/layout"
 )
 
 func TestRootChecksDataDirVersion(t *testing.T) {

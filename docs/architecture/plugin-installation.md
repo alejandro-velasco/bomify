@@ -13,16 +13,16 @@ itself:
   verification behave the same; `--check` (`plugin.CheckBinary`) only
   hashes the source.
 - **Installing** (`bomify plugin install <name>`,
-  [`internal/plugin/install`](https://github.com/alejandro-velasco/bomify/tree/main/internal/plugin/install)): pulls
+  [`internal/plugin/install`](https://github.com/platform-tooling/bomify/tree/main/internal/plugin/install)): pulls
   `<registry>/<name>:<version>` (`--registry` defaults to
-  `ghcr.io/alejandro-velasco/bomify/plugins`) into a staging directory
+  `ghcr.io/platform-tooling/bomify/plugins`) into a staging directory
   inside `plugins/`, never recording it as a local package.
   `pull.PullComponents` restores only this machine's OS/arch binaries.
   Each binary is checked against its declared SHA-256, and only once all
   pass are they renamed into `plugins/` and recorded in
   `installed.json`. Any failure installs nothing.
 
-Verification (`pluginInstallPolicy`, [`cmd/plugin.go`](https://github.com/alejandro-velasco/bomify/blob/main/cmd/plugin.go))
+Verification (`pluginInstallPolicy`, [`cmd/plugin.go`](https://github.com/platform-tooling/bomify/blob/main/cmd/plugin.go))
 fails closed: a package installs only if its signature verifies, against
 `--verify-option` (always with `bomify-plugin-sigstore`) or the matching
 trust rule, or if it's named by digest (`<name>@sha256:...`). bomify has
@@ -36,7 +36,7 @@ entry.
 ## Contract versions
 
 bomify refuses a plugin that doesn't speak the
-[contract version](https://github.com/alejandro-velasco/bomify/blob/main/plugins/README.md#contract-versions)
+[contract version](https://github.com/platform-tooling/bomify/blob/main/plugins/README.md#contract-versions)
 it needs, which is `pkg/plugin`'s (`ContractVersions`), both when installing
 it and when calling it:
 
@@ -64,23 +64,23 @@ when bootstrapping it; any other failure to find it is an error.
 
 ## Releases
 
-[`plugins.yml`](https://github.com/alejandro-velasco/bomify/blob/main/.github/workflows/plugins.yml)
+[`plugins.yml`](https://github.com/platform-tooling/bomify/blob/main/.github/workflows/plugins.yml)
 builds every first-party plugin for every platform, each in a job of
 its own, whatever its language (see
-[Plugin languages](https://github.com/alejandro-velasco/bomify/blob/main/plugins/README.md#plugin-languages)).
-`make plugin-packages` ([`hack/pluginpackages`](https://github.com/alejandro-velasco/bomify/tree/main/hack/pluginpackages))
+[Plugin languages](https://github.com/platform-tooling/bomify/blob/main/plugins/README.md#plugin-languages)).
+`make plugin-packages` ([`hack/pluginpackages`](https://github.com/platform-tooling/bomify/tree/main/hack/pluginpackages))
 packages those binaries, compiling nothing, and writes each plugin's
 SBOM (plus a `docker` alias in `oci`'s). `make push-plugin-packages`
-([`hack/push-plugin-packages.sh`](https://github.com/alejandro-velasco/bomify/blob/main/hack/push-plugin-packages.sh)) pushes
+([`hack/push-plugin-packages.sh`](https://github.com/platform-tooling/bomify/blob/main/hack/push-plugin-packages.sh)) pushes
 each as `<registry>/<kind>:<version>` and `:latest`, signed, with its
 [build provenance](provenance.md) attached and signed the same way, and
 writes the pinned references to `plugin-digests.txt`.
 
-[`release.yml`](https://github.com/alejandro-velasco/bomify/blob/main/.github/workflows/release.yml) runs only after Build
+[`release.yml`](https://github.com/platform-tooling/bomify/blob/main/.github/workflows/release.yml) runs only after Build
 passes on `main`, the release branch, in three jobs so that only one
 can sign and that one runs no npm code:
 
-- `release`: semantic-release ([`.releaserc.json`](https://github.com/alejandro-velasco/bomify/blob/main/.releaserc.json))
+- `release`: semantic-release ([`.releaserc.json`](https://github.com/platform-tooling/bomify/blob/main/.releaserc.json))
   tags, publishes the GitHub release, and pushes the image. It has no
   `id-token` permission.
 - `sign-plugins`: builds and pushes the plugin packages with
@@ -89,11 +89,11 @@ can sign and that one runs no npm code:
   minutes) and passes it to `bomify-plugin-sigstore` as
   `SIGSTORE_ID_TOKEN`, and sets `BOMIFY_INVOCATION_ID` to the run's
   URL. Fulcio issues a certificate for
-  `https://github.com/alejandro-velasco/bomify/.github/workflows/release.yml@refs/heads/main`,
+  `https://github.com/platform-tooling/bomify/.github/workflows/release.yml@refs/heads/main`,
   logged in Rekor. There's no key to store or leak.
 - `publish-digests`: attaches `plugin-digests.txt` to the release.
 
 Actions are pinned to commit SHAs and npm packages to exact versions.
 Changing `release.yml`, `hack/`, the `Makefile`, or the sigstore plugin
 on `main` controls what that signature vouches for, so
-[CODEOWNERS](https://github.com/alejandro-velasco/bomify/blob/main/.github/CODEOWNERS) requires the owner's review for them.
+[CODEOWNERS](https://github.com/platform-tooling/bomify/blob/main/.github/CODEOWNERS) requires the owner's review for them.

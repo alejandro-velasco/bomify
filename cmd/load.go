@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/alejandro-velasco/bomify/internal/oci/save"
+	"github.com/platform-tooling/bomify/internal/oci/save"
 )
 
 const loadShort = "Load packages from a tarball"

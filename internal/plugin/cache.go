@@ -2,7 +2,7 @@ package plugin
 
 import (
 	cdx "github.com/CycloneDX/cyclonedx-go"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 
 	"encoding/json"
 	"fmt"
@@ -14,9 +14,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/alejandro-velasco/bomify/internal/fsutil"
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/sliceutil"
+	"github.com/platform-tooling/bomify/internal/fsutil"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/sliceutil"
 )
 
 // This file holds Pull's bookkeeping: the pid file claimed while a pull

@@ -52,7 +52,7 @@ bomify plugin install <name>[:<version>|@<digest>] [flags]
 ```
   -c, --concurrency int             number of layers to download concurrently (default 3)
   -h, --help                        help for install
-      --registry string             repository prefix plugin packages are pulled from, as <registry>/<name>:<version> (default "ghcr.io/alejandro-velasco/bomify/plugins")
+      --registry string             repository prefix plugin packages are pulled from, as <registry>/<name>:<version> (default "ghcr.io/platform-tooling/bomify/plugins")
       --verify                      verify plugin binaries' checksums and, when possible, the package's signature (default true)
       --verify-option stringArray   a key=value option passed to bomify-plugin-sigstore to verify the package's signature (repeatable; e.g. key=cosign.pub)
 ```

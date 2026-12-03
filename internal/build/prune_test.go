@@ -11,9 +11,9 @@ import (
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
 
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/security"
-	pluginlib "github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/security"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 func writeSBOM(t *testing.T, path string, components ...cdx.Component) {

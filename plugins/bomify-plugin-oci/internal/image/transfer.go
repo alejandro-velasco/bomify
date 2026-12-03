@@ -7,8 +7,8 @@ import (
 	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/crane"
 
-	"github.com/alejandro-velasco/bomify/pkg/auth"
-	"github.com/alejandro-velasco/bomify/pkg/plugin"
+	"github.com/platform-tooling/bomify/pkg/auth"
+	"github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // craneAuth resolves registry credentials from bomify's shared credential

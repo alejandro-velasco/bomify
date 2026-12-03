@@ -6,7 +6,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/alejandro-velasco/bomify/internal/fsutil"
+	"github.com/platform-tooling/bomify/internal/fsutil"
 )
 
 // CurrentVersion is the data directory version this bomify reads and

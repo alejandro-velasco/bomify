@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alejandro-velasco/bomify/internal/fsutil"
+	"github.com/platform-tooling/bomify/internal/fsutil"
 )
 
 // Entry is one named file in a Store.

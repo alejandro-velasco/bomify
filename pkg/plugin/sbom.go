@@ -12,8 +12,8 @@ import (
 	"strings"
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
-	"github.com/alejandro-velasco/bomify/internal/sliceutil"
 	"github.com/package-url/packageurl-go"
+	"github.com/platform-tooling/bomify/internal/sliceutil"
 	"github.com/spf13/cobra"
 	"sigs.k8s.io/yaml"
 )

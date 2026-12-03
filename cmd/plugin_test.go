@@ -14,11 +14,11 @@ import (
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
 
-	"github.com/alejandro-velasco/bomify/internal/build"
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/plugin"
-	"github.com/alejandro-velasco/bomify/internal/signature"
-	"github.com/alejandro-velasco/bomify/internal/testutil"
+	"github.com/platform-tooling/bomify/internal/build"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/plugin"
+	"github.com/platform-tooling/bomify/internal/signature"
+	"github.com/platform-tooling/bomify/internal/testutil"
 )
 
 func TestPluginReference(t *testing.T) {
@@ -27,8 +27,8 @@ func TestPluginReference(t *testing.T) {
 		want           string
 		wantErr        bool
 	}{
-		{registry: defaultPluginRegistry, name: "oci", want: "ghcr.io/alejandro-velasco/bomify/plugins/oci:latest"},
-		{registry: defaultPluginRegistry, name: "grype:1.12.0", want: "ghcr.io/alejandro-velasco/bomify/plugins/grype:1.12.0"},
+		{registry: defaultPluginRegistry, name: "oci", want: "ghcr.io/platform-tooling/bomify/plugins/oci:latest"},
+		{registry: defaultPluginRegistry, name: "grype:1.12.0", want: "ghcr.io/platform-tooling/bomify/plugins/grype:1.12.0"},
 		{registry: "registry.example.com/plugins/", name: "oci@sha256:abc", want: "registry.example.com/plugins/oci@sha256:abc"},
 		{registry: "localhost:5000/plugins", name: "my-plugin", want: "localhost:5000/plugins/my-plugin:latest"},
 		{registry: defaultPluginRegistry, name: "Oci", wantErr: true},
@@ -120,8 +120,8 @@ func TestIsDigestReference(t *testing.T) {
 
 func TestPluginInstallPolicy(t *testing.T) {
 	const (
-		tagRef    = "ghcr.io/alejandro-velasco/bomify/plugins/oci:latest"
-		digestRef = "ghcr.io/alejandro-velasco/bomify/plugins/oci@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+		tagRef    = "ghcr.io/platform-tooling/bomify/plugins/oci:latest"
+		digestRef = "ghcr.io/platform-tooling/bomify/plugins/oci@sha256:0000000000000000000000000000000000000000000000000000000000000000"
 	)
 	logger := slog.New(slog.DiscardHandler)
 
@@ -157,16 +157,16 @@ func TestPluginInstallPolicy(t *testing.T) {
 		{name: "digest pin, sigstore missing", ref: digestRef, opts: pluginInstallOptions{verify: true}},
 		{name: "digest pin, sigstore installed", ref: digestRef, setup: installFakeVerifier, opts: pluginInstallOptions{verify: true}},
 		// A malformed digest pins nothing, so it needs a signer like a tag.
-		{name: "malformed digest pin", ref: "ghcr.io/alejandro-velasco/bomify/plugins/oci@sha256:zz", setup: installFakeVerifier, opts: pluginInstallOptions{verify: true}, wantErr: true},
+		{name: "malformed digest pin", ref: "ghcr.io/platform-tooling/bomify/plugins/oci@sha256:zz", setup: installFakeVerifier, opts: pluginInstallOptions{verify: true}, wantErr: true},
 		{name: "verify options with sigstore installed", setup: installFakeVerifier, opts: pluginInstallOptions{verify: true, verifyOptions: []string{"key=cosign.pub"}}, wantPolicy: keyPolicy},
 		{name: "verify options without sigstore", opts: pluginInstallOptions{verify: true, verifyOptions: []string{"key=cosign.pub"}}, wantErr: true},
 		{name: "malformed verify option", setup: installFakeVerifier, opts: pluginInstallOptions{verify: true, verifyOptions: []string{"cosign.pub"}}, wantErr: true},
 		{
-			name: "matching trust rule", setup: trustRule("ghcr.io/alejandro-velasco"),
+			name: "matching trust rule", setup: trustRule("ghcr.io/platform-tooling"),
 			opts:       pluginInstallOptions{verify: true},
-			wantPolicy: &signature.Policy{Rules: signature.Config{{Match: "ghcr.io/alejandro-velasco", Signers: orgSigner}}},
+			wantPolicy: &signature.Policy{Rules: signature.Config{{Match: "ghcr.io/platform-tooling", Signers: orgSigner}}},
 		},
-		{name: "verify options override a matching trust rule", setup: trustRule("ghcr.io/alejandro-velasco"), opts: pluginInstallOptions{verify: true, verifyOptions: []string{"key=cosign.pub"}}, wantPolicy: keyPolicy},
+		{name: "verify options override a matching trust rule", setup: trustRule("ghcr.io/platform-tooling"), opts: pluginInstallOptions{verify: true, verifyOptions: []string{"key=cosign.pub"}}, wantPolicy: keyPolicy},
 		{name: "trust rule for another registry", setup: trustRule("registry.example.com"), opts: pluginInstallOptions{verify: true}, wantErr: true},
 		{name: "trust rule for another registry, digest pin", ref: digestRef, setup: trustRule("registry.example.com"), opts: pluginInstallOptions{verify: true}},
 		{name: "verify=false ignores a matching trust rule", setup: trustRule(""), opts: pluginInstallOptions{verify: false}},

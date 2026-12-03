@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/alejandro-velasco/bomify/internal/logging"
+	"github.com/platform-tooling/bomify/internal/logging"
 )
 
 // OpenLog opens path — the file named by a plugin invocation's --log flag

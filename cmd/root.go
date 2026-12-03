@@ -5,8 +5,8 @@ import (
 	"os"
 	"slices"
 
-	"github.com/alejandro-velasco/bomify/internal/layout"
-	"github.com/alejandro-velasco/bomify/internal/logging"
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/logging"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/cobra/doc"

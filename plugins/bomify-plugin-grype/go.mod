@@ -1,10 +1,10 @@
-module github.com/alejandro-velasco/bomify/plugins/bomify-plugin-grype
+module github.com/platform-tooling/bomify/plugins/bomify-plugin-grype
 
 go 1.27.0
 
 require (
 	github.com/CycloneDX/cyclonedx-go v0.12.0
-	github.com/alejandro-velasco/bomify v0.0.0-00010101000000-000000000000
+	github.com/platform-tooling/bomify v0.0.0-00010101000000-000000000000
 	github.com/anchore/clio v0.1.2
 	github.com/anchore/grype v0.121.1
 	github.com/anchore/syft v1.56.0
@@ -332,4 +332,4 @@ require (
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )
 
-replace github.com/alejandro-velasco/bomify => ../..
+replace github.com/platform-tooling/bomify => ../..

@@ -15,10 +15,10 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/alejandro-velasco/bomify/internal/build"
-	"github.com/alejandro-velasco/bomify/internal/oci/pull"
-	"github.com/alejandro-velasco/bomify/internal/oci/push"
-	"github.com/alejandro-velasco/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/build"
+	"github.com/platform-tooling/bomify/internal/oci/pull"
+	"github.com/platform-tooling/bomify/internal/oci/push"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
 )
 
 // Save resolves each of tags in baseDir's repositories.json and packages

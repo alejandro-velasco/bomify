@@ -4,10 +4,10 @@ A plugin binary can implement any of four independent contracts:
 
 | Contract | Subcommands | Used by | `<kind>` names |
 | --- | --- | --- | --- |
-| [Component](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/component/v1/CONTRACT.md) | `component pull/pack` | `build`, `push`/`save` | a purl type |
-| [SBOM generation](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/sbom/v1/CONTRACT.md) | `sbom generate` | `sbom generate` | a deployment medium |
-| [Security scanning](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/security/v1/CONTRACT.md) | `security scan/supported-components` | `security scan`, scan on pull | a scanner |
-| [Signing](https://github.com/alejandro-velasco/bomify/blob/main/plugins/contracts/signing/v1/CONTRACT.md) | `signature sign/attest/verify/verify-attestation/supported-types` | `--sign`, `--verify` | a signing scheme |
+| [Component](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/component/v1/CONTRACT.md) | `component pull/pack` | `build`, `push`/`save` | a purl type |
+| [SBOM generation](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/sbom/v1/CONTRACT.md) | `sbom generate` | `sbom generate` | a deployment medium |
+| [Security scanning](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/security/v1/CONTRACT.md) | `security scan/supported-components` | `security scan`, scan on pull | a scanner |
+| [Signing](https://github.com/platform-tooling/bomify/blob/main/plugins/contracts/signing/v1/CONTRACT.md) | `signature sign/attest/verify/verify-attestation/supported-types` | `--sign`, `--verify` | a signing scheme |
 
 Every call bomify makes to a plugin goes through `plugin.Invoke`: run
 the binary, parse stdout as the contract's JSON result, and fold stderr
@@ -21,7 +21,7 @@ small Go interface, so a first-party plugin's `cmd` package is only an
 adapter over its `internal` logic. `NewRootCommand` adds the `contract`
 subcommand every plugin answers with the version of each contract it
 speaks (see
-[contract versions](https://github.com/alejandro-velasco/bomify/blob/main/plugins/README.md#contract-versions)).
+[contract versions](https://github.com/platform-tooling/bomify/blob/main/plugins/README.md#contract-versions)).
 
 ## Component plugins
 
@@ -63,7 +63,7 @@ stateless: no pid file, manifest, or layer directory, and `build
 
 ![Plugin dispatch sequence](../diagrams/plugin-dispatch.svg)
 
-*Source: [`docs/diagrams/plugin-dispatch.mmd`](https://github.com/alejandro-velasco/bomify/blob/main/docs/diagrams/plugin-dispatch.mmd)*
+*Source: [`docs/diagrams/plugin-dispatch.mmd`](https://github.com/platform-tooling/bomify/blob/main/docs/diagrams/plugin-dispatch.mmd)*
 
 ## SBOM generation
 
@@ -77,7 +77,7 @@ checks the rules; cyclonedx-go itself checks the CycloneDX objects, as
 bomify decodes them rejecting unknown fields.
 
 `bomify sbom compose` is its caller
-([`internal/sbom`](https://github.com/alejandro-velasco/bomify/tree/main/internal/sbom)'s
+([`internal/sbom`](https://github.com/platform-tooling/bomify/tree/main/internal/sbom)'s
 `Composition`). It finds every source's plugin before running any,
 reads each SBOM strictly (`sbom.DecodeStrict`), then merges them:
 components by purl
