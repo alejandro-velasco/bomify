@@ -65,6 +65,8 @@ type Catalog struct {
 	repositories map[string]Repository
 	tags         map[string]cachedTags
 	created      map[digest.Digest]time.Time
+	// packages are by pinned reference, "<repository>@<digest>".
+	packages map[string]*Package
 }
 
 // cachedTags is a repository's tags, as read at read.
@@ -83,6 +85,7 @@ func New(open Opener, tagTTL time.Duration) *Catalog {
 		repositories: map[string]Repository{},
 		tags:         map[string]cachedTags{},
 		created:      map[digest.Digest]time.Time{},
+		packages:     map[string]*Package{},
 	}
 	return catalog
 }

@@ -1,0 +1,45 @@
+{{define "title"}}{{with .Package}}{{if .Name}}{{.Name}}{{if .Version}} {{.Version}}{{end}}{{else}}{{.Repository}}@{{shortDigest .Digest}}{{end}}{{end}}{{end}}
+
+{{define "content"}}
+{{with .Package}}
+<nav class="breadcrumbs"><a href="/">Repositories</a> / <a href="/r/{{.Repository}}">{{.Repository}}</a> / <code>{{shortDigest .Digest}}</code></nav>
+<h1>{{if .Name}}{{.Name}}{{if .Version}} <span class="version">{{.Version}}</span>{{end}}{{else}}{{.Repository}}{{end}}</h1>
+<dl class="facts">
+  <dt>Repository</dt><dd>{{.Repository}}</dd>
+  <dt>Digest</dt><dd><code>{{.Digest}}</code></dd>
+  {{- if $.Tags}}
+  <dt>Tags</dt><dd>{{range $index, $tag := $.Tags}}{{if $index}}, {{end}}{{$tag}}{{end}}</dd>
+  {{- end}}
+  <dt>Created</dt><dd>{{created .Created}}</dd>
+  <dt>Components</dt><dd>{{len .Components}}</dd>
+</dl>
+{{end}}
+
+<section>
+  <h2>Pull</h2>
+  <p>The whole package, verified as its trust rule says:</p>
+  <pre class="command"><code>{{.Command}}</code></pre>
+</section>
+
+<section>
+  <h2>Components</h2>
+  {{if .Components}}
+  <table>
+    <thead>
+      <tr><th scope="col">Name</th><th scope="col">Version</th><th scope="col">Type</th><th scope="col">Size</th><th scope="col">Pull</th></tr>
+    </thead>
+    <tbody>
+{{range .Components}}      <tr>
+        <td title="{{.Purl}}">{{.Name}}{{if .Platform}} <span class="platform">{{.Platform}}</span>{{end}}</td>
+        <td>{{if .Version}}{{.Version}}{{else}}-{{end}}</td>
+        <td>{{if .Type}}{{.Type}}{{else}}-{{end}}</td>
+        <td class="number">{{size .Size}}</td>
+        <td><code class="command">{{.Command}}</code></td>
+      </tr>
+{{end}}    </tbody>
+  </table>
+  {{else}}
+  <p>This package has no components.</p>
+  {{end}}
+</section>
+{{end}}

@@ -108,3 +108,53 @@ code {
 .repositories {
   padding-left: 1.25rem;
 }
+
+h2 {
+  font-size: 1.15rem;
+  margin: 2rem 0 0.75rem;
+}
+
+.version {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1.5rem;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+pre.command {
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+code.command {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+td.number {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.platform {
+  color: var(--muted);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
