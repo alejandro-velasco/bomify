@@ -96,7 +96,7 @@ install`:
 
 ```sh
 bomify plugin install oci             # the latest version
-bomify plugin install grype:1.12.0    # a specific version
+bomify plugin install grype:1.0.0    # a specific version
 bomify plugin list                    # what's installed, and where it came from
 ```
 
