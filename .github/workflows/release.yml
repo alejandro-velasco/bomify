@@ -24,12 +24,13 @@ name: Release
 # releases, 1.0.0 and later.
 #
 # The GitHub release is a draft until publish-release, the last job,
-# publishes it: the repository's releases are immutable, so nothing can be
-# attached to one once it's published, and a release that fails partway
-# stays a draft. A deleted immutable release's tag can never be reused,
-# so delete a failed release's draft, not a published one. (v1.1.0's was
-# deleted: v1.1.1 is a tag with no release, so that semantic-release
-# counts from it, and skips 1.1.0.)
+# publishes it, so this works whether or not the repository's releases
+# are immutable (nothing can be attached to a published immutable
+# release), and a release that fails partway stays a draft. A deleted
+# immutable release's tag can never be reused, so delete a failed
+# release's draft, not a published one. (v1.1.0's was deleted: v1.1.1 is
+# a tag with no release, so that semantic-release counts from it, and
+# skips 1.1.0.)
 #
 # The work is split so only one job can sign, and that job runs no
 # third-party npm code:
