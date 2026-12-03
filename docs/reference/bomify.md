@@ -54,6 +54,7 @@ bomify [flags]
 * [bomify save](bomify_save.md)	 - Save packages to a tarball
 * [bomify sbom](bomify_sbom.md)	 - Compose SBOMs from deployment mediums
 * [bomify security](bomify_security.md)	 - Security scanning commands
+* [bomify serve](bomify_serve.md)	 - Serve a web UI for browsing packages (experimental)
 * [bomify sign](bomify_sign.md)	 - Add signatures to a published package
 * [bomify signer](bomify_signer.md)	 - Manage named signers for bomify push and save
 * [bomify tag](bomify_tag.md)	 - Create a new tag pointing at an existing package

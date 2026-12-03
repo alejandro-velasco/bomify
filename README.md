@@ -78,7 +78,9 @@ guaranteed to carry over.
 
 The [Renovate integration](https://platform-tooling.github.io/bomify/how-to/updating-a-composition-with-renovate/)
 (`renovate/bomify.json` and the `bomify/renovate` image) is
-experimental: it may change in any release.
+experimental: it may change in any release. So is
+[`bomify serve`](docs/reference/bomify_serve.md), a web UI for browsing
+packages.
 
 ## Build
 
