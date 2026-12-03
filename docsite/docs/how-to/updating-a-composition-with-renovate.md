@@ -1,5 +1,6 @@
 ---
 icon: lucide/refresh-cw
+status: experimental
 ---
 
 # Updating a composition with Renovate

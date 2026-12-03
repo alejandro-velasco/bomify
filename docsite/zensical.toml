@@ -133,7 +133,7 @@ nav = [
   ] },
 ]
 
-# extra_css = ["stylesheets/extra.css"]
+extra_css = ["stylesheets/extra.css"]
 # extra_javascript = ["javascripts/extra.js"]
 
 [project.theme]
@@ -204,6 +204,15 @@ toggle.name = "Switch to system preference"
 # [[project.extra.social]]
 # icon = "fontawesome/brands/mastodon"
 # link = "https://fosstodon.org/@user"
+
+# Page statuses, set by a page's "status" front matter and shown beside it
+# in the navigation: "new" and "deprecated" come with the theme;
+# stylesheets/extra.css adds "experimental", for what isn't part of the
+# stable surface (README.md#status).
+[project.extra.status]
+new = "Recently added"
+deprecated = "Deprecated"
+experimental = "Experimental: may change in any release"
 
 [project.markdown_extensions]
 abbr = {}
