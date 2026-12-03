@@ -1,5 +1,6 @@
 ---
 icon: lucide/refresh-cw
+status: experimental
 ---
 
 # Updating a composition with Renovate
@@ -11,6 +12,13 @@ composition. The PR bumps its inputs and includes the SBOM recomposed from
 them, so reviewers see what the package will contain, including images a
 new chart version renders. Run Renovate on a schedule in your CI, on
 GitHub, GitLab (GitLab.com or self-managed), or Bitbucket Data Center.
+
+!!! warning "Experimental"
+    The Renovate preset and image aren't part of what bomify keeps
+    [stable](https://github.com/platform-tooling/bomify#status): their
+    arguments and behavior may change in any release, without a major
+    version. Pin the preset and the image to the same bomify release,
+    and read the release notes before moving both.
 
 !!! note "Self-hosted Renovate only"
     The preset runs `bomify sbom compose` after updating, which the
@@ -44,14 +52,19 @@ components:
 ## 1. Extend the preset
 
 Compose and commit the SBOM once, then add the preset to the repository's
-Renovate config (`renovate.json`), with two arguments, the composition
-file and the SBOM, both relative to the repository root:
+Renovate config (`renovate.json`). It takes three arguments, relative to
+the repository root:
+
+1. The composition file.
+2. The SBOM file it composes to.
+3. A glob matching the composition's other inputs, such as its values
+   files.
 
 ```json
 {
   "extends": [
     "config:recommended",
-    "github>platform-tooling/bomify//renovate/bomify#v<version>(bomify.yaml, myapp.cdx.json)"
+    "github>platform-tooling/bomify//renovate/bomify#v<version>(bomify.yaml, myapp.cdx.json, values/*.yaml)"
   ]
 }
 ```
@@ -59,25 +72,28 @@ file and the SBOM, both relative to the repository root:
 `#v<version>` pins the preset to a bomify release; use the same version
 as the image below.
 
+Renovate reads the files the glob matches for images, in the shape the
+table above describes. An update to them or to the composition file, from
+any manager, including custom managers of your own, joins the
+composition's PR and recomposes its SBOM.
+
+For several compositions in one repository, extend the preset once for
+each. Each gets its own PR:
+
+```json
+{
+  "extends": [
+    "github>platform-tooling/bomify//renovate/bomify#v<version>(packages/web/bomify.yaml, packages/web/web.cdx.json, packages/web/values*.yaml)",
+    "github>platform-tooling/bomify//renovate/bomify#v<version>(packages/llm/bomify.yaml, packages/llm/llm.cdx.json, packages/llm/values*.yaml)"
+  ]
+}
+```
+
 If Renovate can't reach github.com, copy
 [`renovate/bomify.json`](https://github.com/platform-tooling/bomify/blob/main/renovate/bomify.json)
 into a repository on your own server, say `platform/renovate-presets`,
 and extend it from there instead:
-`local>platform/renovate-presets//bomify(bomify.yaml, myapp.cdx.json)`.
-
-Renovate only reads values files named `values.yaml` by default. Add the
-paths of any others:
-
-```json
-{
-  "helm-values": {
-    "managerFilePatterns": ["/^values/.+\\.ya?ml$/"]
-  }
-}
-```
-
-Every values-file update in the repository joins the composition's PR,
-so keep one composition per repository.
+`local>platform/renovate-presets//bomify(bomify.yaml, myapp.cdx.json, values/*.yaml)`.
 
 ## 2. Run Renovate on a schedule
 

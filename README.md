@@ -76,6 +76,10 @@ where they must, and a change that breaks what's built on them comes in
 a new major version. Data and packages from alpha releases aren't
 guaranteed to carry over.
 
+The [Renovate integration](https://platform-tooling.github.io/bomify/how-to/updating-a-composition-with-renovate/)
+(`renovate/bomify.json` and the `bomify/renovate` image) is
+experimental: it may change in any release.
+
 ## Build
 
 ```sh
