@@ -40,13 +40,14 @@ every first-party plugin preinstalled in `/tmp/.bomify/plugins`: its
 release's signed plugin packages, installed as
 [Installing plugins](installing-plugins.md) describes, with the trust
 rule for bomify's release workflow, so `bomify plugin list` names where
-each came from:
+each came from. Each release's image is tagged with its version, without
+the `v` (e.g. `1.0.0`), and the newest release's also as `latest`:
 
 ```sh
 docker run --rm -it \
   -v "${HOME}/.bomify:/tmp/.bomify" -v "$(pwd)/sbom.json:/tmp/sbom.json" \
   --user "$(id -u):$(id -g)" \
-  ghcr.io/platform-tooling/bomify:1.11.0 build /tmp/sbom.json --tag registry.example.com/myapp:1.0
+  ghcr.io/platform-tooling/bomify:<version> build /tmp/sbom.json --tag registry.example.com/myapp:1.0
 ```
 
 Mounting your own data directory, as above, replaces the preinstalled

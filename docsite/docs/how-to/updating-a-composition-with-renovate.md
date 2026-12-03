@@ -1,5 +1,6 @@
 ---
 icon: lucide/refresh-cw
+status: experimental
 ---
 
 # Updating a composition with Renovate
@@ -10,7 +11,14 @@ bomify ships a Renovate preset that opens one pull request per run for a
 composition. The PR bumps its inputs and includes the SBOM recomposed from
 them, so reviewers see what the package will contain, including images a
 new chart version renders. Run Renovate on a schedule in your CI, on
-GitHub, GitLab, or Bitbucket.
+GitHub, GitLab (GitLab.com or self-managed), or Bitbucket Data Center.
+
+!!! warning "Experimental"
+    The Renovate preset and image aren't part of what bomify keeps
+    [stable](https://github.com/platform-tooling/bomify#status): their
+    arguments and behavior may change in any release, without a major
+    version. Pin the preset and the image to the same bomify release,
+    and read the release notes before moving both.
 
 !!! note "Self-hosted Renovate only"
     The preset runs `bomify sbom compose` after updating, which the
@@ -44,14 +52,19 @@ components:
 ## 1. Extend the preset
 
 Compose and commit the SBOM once, then add the preset to the repository's
-Renovate config (`renovate.json`), with two arguments, the composition
-file and the SBOM, both relative to the repository root:
+Renovate config (`renovate.json`). It takes three arguments, relative to
+the repository root:
+
+1. The composition file.
+2. The SBOM file it composes to.
+3. A glob matching the composition's other inputs, such as its values
+   files.
 
 ```json
 {
   "extends": [
     "config:recommended",
-    "github>platform-tooling/bomify//renovate/bomify#v<version>(bomify.yaml, myapp.cdx.json)"
+    "github>platform-tooling/bomify//renovate/bomify#v<version>(bomify.yaml, myapp.cdx.json, values/*.yaml)"
   ]
 }
 ```
@@ -59,19 +72,28 @@ file and the SBOM, both relative to the repository root:
 `#v<version>` pins the preset to a bomify release; use the same version
 as the image below.
 
-Renovate only reads values files named `values.yaml` by default. Add the
-paths of any others:
+Renovate reads the files the glob matches for images, in the shape the
+table above describes. An update to them or to the composition file, from
+any manager, including custom managers of your own, joins the
+composition's PR and recomposes its SBOM.
+
+For several compositions in one repository, extend the preset once for
+each. Each gets its own PR:
 
 ```json
 {
-  "helm-values": {
-    "managerFilePatterns": ["/^values/.+\\.ya?ml$/"]
-  }
+  "extends": [
+    "github>platform-tooling/bomify//renovate/bomify#v<version>(packages/web/bomify.yaml, packages/web/web.cdx.json, packages/web/values*.yaml)",
+    "github>platform-tooling/bomify//renovate/bomify#v<version>(packages/llm/bomify.yaml, packages/llm/llm.cdx.json, packages/llm/values*.yaml)"
+  ]
 }
 ```
 
-Every values-file update in the repository joins the composition's PR,
-so keep one composition per repository.
+If Renovate can't reach github.com, copy
+[`renovate/bomify.json`](https://github.com/platform-tooling/bomify/blob/main/renovate/bomify.json)
+into a repository on your own server, say `platform/renovate-presets`,
+and extend it from there instead:
+`local>platform/renovate-presets//bomify(bomify.yaml, myapp.cdx.json, values/*.yaml)`.
 
 ## 2. Run Renovate on a schedule
 
@@ -86,6 +108,9 @@ RENOVATE_ALLOWED_COMMANDS='["^bomify sbom compose "]'
 ```
 
 Renovate doesn't run post-upgrade commands the allowlist doesn't match.
+Off GitHub, also give Renovate a read-only github.com token as
+`RENOVATE_GITHUB_COM_TOKEN`, so it can fetch the preset and release notes
+from github.com without hitting its anonymous rate limit.
 
 === "GitHub"
 
@@ -128,22 +153,24 @@ Renovate doesn't run post-upgrade commands the allowlist doesn't match.
 
 === "GitLab"
 
-    Renovate's [runner template](https://gitlab.com/renovate-bot/renovate-runner)
-    runs the image, set by `CI_RENOVATE_IMAGE`, on scheduled pipelines.
-    On a self-managed instance, import that project and include your
-    copy.
+    A scheduled job runs the image. It uses only GitLab's predefined
+    variables, so it works the same on GitLab.com and on a self-managed
+    instance, whose runners must be able to pull the image (or a mirror
+    of it).
 
     ```yaml
     # .gitlab-ci.yml
-    include:
-      - project: renovate-bot/renovate-runner
-        file: /templates/renovate.gitlab-ci.yml
-        ref: v26.1.0
-
-    variables:
-      CI_RENOVATE_IMAGE: ghcr.io/platform-tooling/bomify/renovate:<version>
-      RENOVATE_EXTRA_FLAGS: $CI_PROJECT_PATH
-      RENOVATE_ALLOWED_COMMANDS: '["^bomify sbom compose "]'
+    renovate:
+      image: ghcr.io/platform-tooling/bomify/renovate:<version>
+      rules:
+        - if: $CI_PIPELINE_SOURCE == "schedule"
+      variables:
+        RENOVATE_PLATFORM: gitlab
+        RENOVATE_ENDPOINT: $CI_API_V4_URL
+        RENOVATE_REPOSITORIES: $CI_PROJECT_PATH
+        RENOVATE_ALLOWED_COMMANDS: '["^bomify sbom compose "]'
+      script:
+        - renovate
     ```
 
     Then, under **Settings > CI/CD > Variables**, add masked variables:
@@ -151,47 +178,10 @@ Renovate doesn't run post-upgrade commands the allowlist doesn't match.
     - `RENOVATE_TOKEN`: a personal or group access token, at least
       Developer, with the `api`, `read_user`, and `write_repository`
       scopes.
-    - `RENOVATE_GITHUB_COM_TOKEN`: a read-only github.com token, so
-      Renovate can fetch the preset and release notes from github.com
-      without hitting its anonymous rate limit.
+    - `RENOVATE_GITHUB_COM_TOKEN`, as above.
 
     Finally, under **Build > Pipeline schedules**, add a schedule, e.g.
     `0 3 * * 1`.
-
-=== "Bitbucket Cloud"
-
-    A custom pipeline runs the image as its step's image:
-
-    ```yaml
-    # bitbucket-pipelines.yml
-    pipelines:
-      custom:
-        renovate:
-          - step:
-              name: Renovate
-              image: ghcr.io/platform-tooling/bomify/renovate:<version>
-              size: 2x
-              script:
-                - export RENOVATE_PLATFORM=bitbucket
-                - export RENOVATE_REPOSITORIES="$BITBUCKET_REPO_FULL_NAME"
-                - export RENOVATE_ALLOWED_COMMANDS='["^bomify sbom compose "]'
-                - renovate
-    ```
-
-    Then, under **Repository settings > Repository variables**, add:
-
-    - `RENOVATE_USERNAME`: the Renovate account's Atlassian email.
-    - `RENOVATE_PASSWORD` (secured): an
-      [API token](https://docs.renovatebot.com/modules/platform/bitbucket/)
-      for that account, with the `read:repository:bitbucket`,
-      `write:repository:bitbucket`, `read:pullrequest:bitbucket`,
-      `write:pullrequest:bitbucket`, `read:user:bitbucket`, and
-      `read:workspace:bitbucket` scopes.
-    - `RENOVATE_GITHUB_COM_TOKEN` (secured): a read-only github.com
-      token, as for GitLab.
-
-    Finally, under **Pipelines > Schedules**, add a weekly schedule for the
-    `renovate` pipeline.
 
 === "Bitbucket Data Center"
 

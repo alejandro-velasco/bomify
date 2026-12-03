@@ -49,6 +49,12 @@ CONTAINER_PLUGIN_SIGNER ?= https://github.com/platform-tooling/bomify/.github/wo
 # image CONTAINER_REF names.
 RENOVATE_CONTAINER_REF ?= $(CONTAINER_REGISTRY)/$(CONTAINER_REPO)/renovate:$(CONTAINER_TAG)
 
+# CONTAINER_PUSH_LATEST=true makes push-container and push-renovate-container
+# also tag and push their image as "latest", as a release does.
+CONTAINER_PUSH_LATEST ?=
+CONTAINER_LATEST_REF ?= $(CONTAINER_REGISTRY)/$(CONTAINER_REPO):latest
+RENOVATE_CONTAINER_LATEST_REF ?= $(CONTAINER_REGISTRY)/$(CONTAINER_REPO)/renovate:latest
+
 ################################################################################
 #
 # Release build settings
@@ -111,15 +117,26 @@ container-plugins:
 
 push-container:
 	$(CONTAINER_TOOL) push $(CONTAINER_REF)
+ifeq ($(CONTAINER_PUSH_LATEST),true)
+	$(CONTAINER_TOOL) tag $(CONTAINER_REF) $(CONTAINER_LATEST_REF)
+	$(CONTAINER_TOOL) push $(CONTAINER_LATEST_REF)
+endif
 
 # build-renovate-container builds the Renovate image from CONTAINER_REF,
 # local or in a registry: run build-container first for one of this
 # checkout.
 build-renovate-container:
-	$(CONTAINER_TOOL) build -f Containerfile.renovate 		--platform $(CONTAINER_PLATFORM) 		--build-arg BOMIFY_IMAGE=$(CONTAINER_REF) 		-t $(RENOVATE_CONTAINER_REF) .
+	$(CONTAINER_TOOL) build -f Containerfile.renovate \
+		--platform $(CONTAINER_PLATFORM) \
+		--build-arg BOMIFY_IMAGE=$(CONTAINER_REF) \
+		-t $(RENOVATE_CONTAINER_REF) .
 
 push-renovate-container:
 	$(CONTAINER_TOOL) push $(RENOVATE_CONTAINER_REF)
+ifeq ($(CONTAINER_PUSH_LATEST),true)
+	$(CONTAINER_TOOL) tag $(RENOVATE_CONTAINER_REF) $(RENOVATE_CONTAINER_LATEST_REF)
+	$(CONTAINER_TOOL) push $(RENOVATE_CONTAINER_LATEST_REF)
+endif
 
 # A plugin's language is named by the manifest in its directory, and each
 # language's plugins are found, built, and tested by it, built by a

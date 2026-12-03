@@ -1,6 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Update a bomify composition's inputs and recompose its SBOM. Arguments: the composition file, and the SBOM file to write, both relative to the repository root.",
+  "description": "Experimental. Update a bomify composition's inputs and recompose its SBOM. Arguments, relative to the repository root: the composition file, the SBOM file to write, and a glob matching the composition's other inputs, such as its values files.",
+  "helm-values": {
+    "managerFilePatterns": ["{{arg2}}"]
+  },
   "customManagers": [
     {
       "description": "Helm sources from https:// chart repositories",
@@ -41,17 +44,8 @@
   ],
   "packageRules": [
     {
-      "description": "One PR for a composition's inputs and the images its values files set, with the SBOM recomposed",
-      "matchFileNames": ["{{arg0}}"],
-      "groupName": "bomify composition {{arg0}}",
-      "postUpgradeTasks": {
-        "commands": ["bomify sbom compose {{arg0}} -o {{arg1}}"],
-        "fileFilters": ["{{arg1}}"],
-        "executionMode": "branch"
-      }
-    },
-    {
-      "matchManagers": ["helm-values"],
+      "description": "One PR for updates to a composition and its other inputs, from any manager, with the SBOM recomposed",
+      "matchFileNames": ["{{arg0}}", "{{arg2}}"],
       "groupName": "bomify composition {{arg0}}",
       "postUpgradeTasks": {
         "commands": ["bomify sbom compose {{arg0}} -o {{arg1}}"],

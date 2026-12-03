@@ -257,12 +257,14 @@ jobs:
           CONTAINER_PLUGIN_SIGNER="$PLUGIN_SIGNER"
           PLUGIN_REGISTRY="${{ steps.repo.outputs.plugins }}"
 
+      # Also as "latest": semantic-release only releases from main, with no
+      # pre-release branches, so every release is the newest final one.
       - name: Push container
-        run: make push-container CONTAINER_REPO="${{ steps.repo.outputs.repo }}" CONTAINER_TAG="$VERSION"
+        run: make push-container CONTAINER_REPO="${{ steps.repo.outputs.repo }}" CONTAINER_TAG="$VERSION" CONTAINER_PUSH_LATEST=true
 
       # From the image just pushed, so it holds the same bomify and plugins.
       - name: Build Renovate container
         run: make build-renovate-container CONTAINER_REPO="${{ steps.repo.outputs.repo }}" CONTAINER_TAG="$VERSION"
 
       - name: Push Renovate container
-        run: make push-renovate-container CONTAINER_REPO="${{ steps.repo.outputs.repo }}" CONTAINER_TAG="$VERSION"
+        run: make push-renovate-container CONTAINER_REPO="${{ steps.repo.outputs.repo }}" CONTAINER_TAG="$VERSION" CONTAINER_PUSH_LATEST=true
