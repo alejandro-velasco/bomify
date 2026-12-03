@@ -39,7 +39,9 @@ name: Release
 #                      bomify-plugin-sigstore by digest.
 #   publish-container  builds and pushes the container image, with the
 #                      plugins sign-plugins published installed and
-#                      verified the way a user would (see Containerfile).
+#                      verified the way a user would (see Containerfile),
+#                      then the Renovate image built from it (see
+#                      Containerfile.renovate).
 #
 # Every action is pinned to a commit SHA and every npm package to an
 # exact version, so nothing here changes without a commit to this file.
@@ -257,3 +259,10 @@ jobs:
 
       - name: Push container
         run: make push-container CONTAINER_REPO="${{ steps.repo.outputs.repo }}" CONTAINER_TAG="$VERSION"
+
+      # From the image just pushed, so it holds the same bomify and plugins.
+      - name: Build Renovate container
+        run: make build-renovate-container CONTAINER_REPO="${{ steps.repo.outputs.repo }}" CONTAINER_TAG="$VERSION"
+
+      - name: Push Renovate container
+        run: make push-renovate-container CONTAINER_REPO="${{ steps.repo.outputs.repo }}" CONTAINER_TAG="$VERSION"

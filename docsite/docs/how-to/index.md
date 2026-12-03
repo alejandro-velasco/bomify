@@ -22,3 +22,5 @@ Task-focused guides. They assume bomify and the plugins you need are
   results.
 - [Saving packages for airgapped environments](saving-packages-for-airgapped-environments.md).
 - [Signing and verifying packages](signing-and-verifying-packages.md).
+- [Updating a composition with Renovate](updating-a-composition-with-renovate.md):
+  scheduled PRs that bump its versions and recompose its SBOM.

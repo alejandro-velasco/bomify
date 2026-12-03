@@ -28,6 +28,7 @@ nav = [
       { "Scanning with grype" = "how-to/scanning-with-grype.md" },
       { "Saving packages for airgapped environments" = "how-to/saving-packages-for-airgapped-environments.md" },
       { "Signing and verifying packages" = "how-to/signing-and-verifying-packages.md" },
+      { "Updating a composition with Renovate" = "how-to/updating-a-composition-with-renovate.md" },
   ] },
   { "Usage" = [
       "usage/index.md",

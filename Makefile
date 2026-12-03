@@ -45,6 +45,10 @@ CONTAINER_PLUGIN_VERSION ?=
 CONTAINER_SIGSTORE_DIGEST ?=
 CONTAINER_PLUGIN_SIGNER ?= https://github.com/platform-tooling/bomify/.github/workflows/release.yml@refs/heads/main
 
+# The Renovate image (see Containerfile.renovate), built from the bomify
+# image CONTAINER_REF names.
+RENOVATE_CONTAINER_REF ?= $(CONTAINER_REGISTRY)/$(CONTAINER_REPO)/renovate:$(CONTAINER_TAG)
+
 ################################################################################
 #
 # Release build settings
@@ -62,7 +66,7 @@ RELEASE_PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/a
 #
 ################################################################################
 
-.PHONY: build build-container container-prebuilt container-bomify container-plugins push-container plugins go-plugins rust-plugins dist prebuilt-plugins prebuilt-go-plugins prebuilt-rust-plugins plugin-packages push-plugin-packages docs diagrams docs-site-sync docs-site docs-site-serve install install-bin install-plugins test test-go test-rust fuzz cover-transfer tidy clean
+.PHONY: build build-container container-prebuilt container-bomify container-plugins push-container build-renovate-container push-renovate-container plugins go-plugins rust-plugins dist prebuilt-plugins prebuilt-go-plugins prebuilt-rust-plugins plugin-packages push-plugin-packages docs diagrams docs-site-sync docs-site docs-site-serve install install-bin install-plugins test test-go test-rust fuzz cover-transfer tidy clean
 
 # build builds bomify for this machine, statically (CGO_ENABLED=0), as a
 # release does (see dist), so it runs anywhere a release's does, the
@@ -107,6 +111,15 @@ container-plugins:
 
 push-container:
 	$(CONTAINER_TOOL) push $(CONTAINER_REF)
+
+# build-renovate-container builds the Renovate image from CONTAINER_REF,
+# local or in a registry: run build-container first for one of this
+# checkout.
+build-renovate-container:
+	$(CONTAINER_TOOL) build -f Containerfile.renovate 		--platform $(CONTAINER_PLATFORM) 		--build-arg BOMIFY_IMAGE=$(CONTAINER_REF) 		-t $(RENOVATE_CONTAINER_REF) .
+
+push-renovate-container:
+	$(CONTAINER_TOOL) push $(RENOVATE_CONTAINER_REF)
 
 # A plugin's language is named by the manifest in its directory, and each
 # language's plugins are found, built, and tested by it, built by a

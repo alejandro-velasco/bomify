@@ -100,5 +100,9 @@ jobs:
       - name: Build container
         run: make build-container
 
+      # From the image the step above built.
+      - name: Build Renovate container
+        run: make build-renovate-container
+
 # Releasing happens in release.yml, once this workflow passes on a release
 # branch.

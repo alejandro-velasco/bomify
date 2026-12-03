@@ -1,0 +1,63 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Update a bomify composition's inputs and recompose its SBOM. Arguments: the composition file, and the SBOM file to write, both relative to the repository root.",
+  "customManagers": [
+    {
+      "description": "Helm sources from https:// chart repositories",
+      "customType": "jsonata",
+      "fileFormat": "yaml",
+      "managerFilePatterns": ["{{arg0}}"],
+      "matchStrings": [
+        "sources[medium = 'helm' and $substring(options.repo, 0, 6) != 'oci://'].{ 'depName': options.chart, 'currentValue': options.version, 'registryUrl': options.repo, 'datasource': 'helm' }"
+      ]
+    },
+    {
+      "description": "Helm sources from oci:// registries",
+      "customType": "jsonata",
+      "fileFormat": "yaml",
+      "managerFilePatterns": ["{{arg0}}"],
+      "matchStrings": [
+        "sources[medium = 'helm' and $substring(options.repo, 0, 6) = 'oci://'].{ 'depName': options.chart, 'packageName': $substringAfter(options.repo, 'oci://') & '/' & options.chart, 'currentValue': options.version, 'datasource': 'docker' }"
+      ]
+    },
+    {
+      "description": "pkg:oci components",
+      "customType": "jsonata",
+      "fileFormat": "yaml",
+      "managerFilePatterns": ["{{arg0}}"],
+      "matchStrings": [
+        "components[$substring(purl, 0, 8) = 'pkg:oci/'].{ 'depName': name, 'packageName': $decodeUrlComponent($substringBefore($substringAfter(purl, 'repository_url='), '&')), 'currentValue': $substringBefore($substringAfter(purl, '@'), '?'), 'datasource': 'docker' }"
+      ]
+    },
+    {
+      "description": "pkg:huggingface components, pinned to a commit of main",
+      "customType": "jsonata",
+      "fileFormat": "yaml",
+      "managerFilePatterns": ["{{arg0}}"],
+      "matchStrings": [
+        "components[$substring(purl, 0, 16) = 'pkg:huggingface/'].{ 'depName': $substringBefore($substringAfter(purl, 'pkg:huggingface/'), '@'), 'packageName': 'https://huggingface.co/' & $substringBefore($substringAfter(purl, 'pkg:huggingface/'), '@'), 'currentValue': 'main', 'currentDigest': $substringBefore($substringAfter(purl, '@'), '?'), 'datasource': 'git-refs' }"
+      ]
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "One PR for a composition's inputs and the images its values files set, with the SBOM recomposed",
+      "matchFileNames": ["{{arg0}}"],
+      "groupName": "bomify composition {{arg0}}",
+      "postUpgradeTasks": {
+        "commands": ["bomify sbom compose {{arg0}} -o {{arg1}}"],
+        "fileFilters": ["{{arg1}}"],
+        "executionMode": "branch"
+      }
+    },
+    {
+      "matchManagers": ["helm-values"],
+      "groupName": "bomify composition {{arg0}}",
+      "postUpgradeTasks": {
+        "commands": ["bomify sbom compose {{arg0}} -o {{arg1}}"],
+        "fileFilters": ["{{arg1}}"],
+        "executionMode": "branch"
+      }
+    }
+  ]
+}

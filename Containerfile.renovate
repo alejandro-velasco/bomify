@@ -1,0 +1,23 @@
+# syntax=docker/dockerfile:1
+
+# Renovate with bomify and its plugins, so Renovate's postUpgradeTasks can
+# run `bomify sbom compose` (see renovate/bomify.json). It compiles nothing:
+# it copies bomify and the plugins out of bomify's own image, BOMIFY_IMAGE,
+# so they're the ones that image installed and verified. `make
+# build-renovate-container` builds it from the image `make build-container`
+# tagged; a release builds it from the image it just pushed.
+ARG BOMIFY_IMAGE=ghcr.io/platform-tooling/bomify:latest
+
+FROM ${BOMIFY_IMAGE} AS bomify
+
+FROM ghcr.io/renovatebot/renovate:45.13.1
+
+COPY --from=bomify /usr/local/bin/bomify /usr/local/bin/bomify
+
+# Renovate's image runs as ubuntu (12021) in group 0 with a group-writable
+# $HOME, so that it also runs under an arbitrary uid in group 0 (as
+# OpenShift assigns); bomify's data directory follows suit. It's set
+# explicitly, since an arbitrary uid has no passwd entry and so no $HOME. A
+# uniform mode avoids a chmod layer duplicating the plugins.
+ENV BOMIFY_DATA_DIR=/home/ubuntu/.bomify
+COPY --from=bomify --chown=12021:0 --chmod=775 /tmp/.bomify /home/ubuntu/.bomify
