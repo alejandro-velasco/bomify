@@ -1,7 +1,6 @@
 {
   "branches": [
-    "main",
-    { "name": "beta-release", "prerelease": "beta", "channel": "beta" }
+    "main"
   ],
   "plugins": [
     "@semantic-release/commit-analyzer",
