@@ -10,7 +10,11 @@ release, without a major version.
 Serve runs a read-only web server for browsing the packages in the
 repositories --repository names, and only those: it lists each
 repository's packages, by tag, newest first, and shows each package's
-components, with the commands that pull them. It reads registries with
+components, with the commands that pull them, and its security posture:
+whether the scan published with it passes the "bomify security policy"
+rule that applies to it, with the VEX bomify pull would apply, from the
+data directory and the package. Reports a "bomify trust" rule can't
+verify count as none, as they do for bomify pull. It reads registries with
 the data directory's credentials ("bomify login"), and needs no login of
 its own, so serve it only where its audience can reach it.
 

@@ -8,6 +8,15 @@
   --warning-fg: #7d4e00;
   --warning-bg: #fff8c5;
   --error: #cf222e;
+  --pass-fg: #1a7f37;
+  --pass-bg: #dafbe1;
+  --fail-fg: #cf222e;
+  --fail-bg: #ffebe9;
+  --none-bg: #eff2f5;
+  --critical: #a40e26;
+  --high: #cf222e;
+  --medium: #9a6700;
+  --low: #59636e;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -20,6 +29,15 @@
     --warning-fg: #e3b341;
     --warning-bg: #2e2a1a;
     --error: #f85149;
+    --pass-fg: #3fb950;
+    --pass-bg: #12261e;
+    --fail-fg: #f85149;
+    --fail-bg: #2d1214;
+    --none-bg: #21262d;
+    --critical: #ff7b72;
+    --high: #f85149;
+    --medium: #d29922;
+    --low: #9198a1;
   }
 }
 
@@ -157,4 +175,50 @@ td.number {
   color: var(--muted);
   font-size: 0.85em;
   white-space: nowrap;
+}
+
+h3 {
+  font-size: 1rem;
+  margin: 1.25rem 0 0.5rem;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.badge.status.pass {
+  color: var(--pass-fg);
+  background: var(--pass-bg);
+}
+
+.badge.status.fail {
+  color: var(--fail-fg);
+  background: var(--fail-bg);
+}
+
+.badge.status.none {
+  color: var(--muted);
+  background: var(--none-bg);
+}
+
+.severity {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.severity.critical {
+  color: var(--critical);
+}
+
+.severity.high {
+  color: var(--high);
+}
+
+.severity.medium {
+  color: var(--medium);
+}
+
+.severity.low,
+.severity.info {
+  color: var(--low);
 }

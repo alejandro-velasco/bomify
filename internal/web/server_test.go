@@ -12,7 +12,9 @@ import (
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
 
+	"github.com/platform-tooling/bomify/internal/security"
 	"github.com/platform-tooling/bomify/internal/web/catalog"
+	"github.com/platform-tooling/bomify/internal/web/posture"
 	"github.com/platform-tooling/bomify/internal/web/webtest"
 )
 
@@ -30,14 +32,17 @@ func newTestServer(t *testing.T) (*httptest.Server, string) {
 	desc := webtest.Push(t, store, "1.0", pkg)
 	registry := webtest.Registry{Store: store}
 	open := func(string) (catalog.Repository, error) { return registry, nil }
-	return startServer(t, open), desc.Digest.Encoded()
+	return startServer(t, open, t.TempDir()), desc.Digest.Encoded()
 }
 
-func startServer(t *testing.T, open catalog.Opener) *httptest.Server {
+// startServer serves webtest.Repository, opened with open, judging
+// packages by dataDir's rules.
+func startServer(t *testing.T, open catalog.Opener, dataDir string) *httptest.Server {
 	t.Helper()
 	cat := catalog.New(open, time.Minute)
 	logger := slog.New(slog.DiscardHandler)
-	server, err := New(cat, []string{webtest.Repository}, logger)
+	postures := posture.New(dataDir, time.Minute, logger)
+	server, err := New(cat, postures, []string{webtest.Repository}, logger)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -199,7 +204,7 @@ func TestEveryResponseSetsSecurityHeaders(t *testing.T) {
 
 func TestRepositoryThatCannotBeReadIsABadGateway(t *testing.T) {
 	open := func(string) (catalog.Repository, error) { return nil, errors.New("registry unreachable") }
-	server := startServer(t, open)
+	server := startServer(t, open, t.TempDir())
 
 	status, _, body := get(t, server, "/r/"+webtest.Repository)
 
@@ -208,5 +213,55 @@ func TestRepositoryThatCannotBeReadIsABadGateway(t *testing.T) {
 	}
 	if !strings.Contains(body, "registry unreachable") {
 		t.Errorf("body lacks the error:\n%s", body)
+	}
+}
+
+func TestPackagePageShowsItsSecurityPosture(t *testing.T) {
+	store := webtest.NewStore(t)
+	tool := webtest.Generic("tool", "1")
+	pkg := webtest.Package{
+		Name:       "app",
+		Version:    "1.0",
+		Components: []cdx.Component{tool},
+	}
+	desc := webtest.Push(t, store, "1.0", pkg)
+	reports := map[string][]webtest.Vulnerability{
+		tool.PackageURL: {{ID: "CVE-2026-0001", Severity: cdx.SeverityHigh}},
+	}
+	webtest.AttachReports(t, store, desc, pkg.Components, reports)
+	dataDir := t.TempDir()
+	rule := security.Rule{
+		Scanners: []string{webtest.Scanner},
+		FailOn:   "low",
+	}
+	if err := security.SetRule(dataDir, rule); err != nil {
+		t.Fatalf("SetRule: %v", err)
+	}
+	registry := webtest.Registry{Store: store}
+	open := func(string) (catalog.Repository, error) { return registry, nil }
+	server := startServer(t, open, dataDir)
+	packagePath := "/p/" + webtest.Repository + "@" + desc.Digest.String()
+
+	status, _, body := get(t, server, packagePath)
+
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want %d:\n%s", status, http.StatusOK, body)
+	}
+	for _, want := range []string{
+		`<span class="badge status fail">Fail</span>`,
+		"fails it on any vulnerability of low severity or above",
+		"Published scan by grype",
+		`<a href="https://osv.dev/vulnerability/CVE-2026-0001">CVE-2026-0001</a>`,
+		`<span class="severity high">1 high</span>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("package page lacks %q:\n%s", want, body)
+		}
+	}
+
+	// Once judged, the repository's page shows it too.
+	_, _, listing := get(t, server, "/r/"+webtest.Repository)
+	if !strings.Contains(listing, `<span class="badge status fail">Fail</span>`) {
+		t.Errorf("repository page lacks the package's judged status:\n%s", listing)
 	}
 }

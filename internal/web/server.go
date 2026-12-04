@@ -4,6 +4,7 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"embed"
 	"errors"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 	"github.com/opencontainers/go-digest"
 
 	"github.com/platform-tooling/bomify/internal/web/catalog"
+	"github.com/platform-tooling/bomify/internal/web/posture"
 )
 
 //go:embed templates static
@@ -35,13 +37,15 @@ const shortDigestLength = 12
 // those.
 type Server struct {
 	catalog      *catalog.Catalog
+	postures     *posture.Evaluator
 	repositories []string
 	pages        map[string]*template.Template
 	logger       *slog.Logger
 }
 
-// New returns a Server that reads repositories through catalog.
-func New(catalog *catalog.Catalog, repositories []string, logger *slog.Logger) (*Server, error) {
+// New returns a Server that reads repositories through catalog, and
+// judges their packages' security postures with postures.
+func New(catalog *catalog.Catalog, postures *posture.Evaluator, repositories []string, logger *slog.Logger) (*Server, error) {
 	pages := map[string]*template.Template{}
 	for _, name := range pageNames {
 		page := template.New(name).Funcs(templateFuncs)
@@ -53,6 +57,7 @@ func New(catalog *catalog.Catalog, repositories []string, logger *slog.Logger) (
 	}
 	server := &Server{
 		catalog:      catalog,
+		postures:     postures,
 		repositories: repositories,
 		pages:        pages,
 		logger:       logger,
@@ -117,14 +122,64 @@ func (s *Server) repository(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusBadGateway, "Couldn't read "+repository, err.Error())
 		return
 	}
+	rows := make([]tagRow, 0, len(tags))
+	for _, tag := range tags {
+		row := tagRow{
+			Tag: tag,
+		}
+		if judged, ok := s.cachedPosture(repository, tag); ok {
+			row.Status = judged.Status.String()
+			row.Class = statusClass(judged.Status)
+		}
+		rows = append(rows, row)
+	}
 	data := struct {
 		Repository string
-		Tags       []catalog.Tag
+		Tags       []tagRow
 	}{
 		Repository: repository,
-		Tags:       tags,
+		Tags:       rows,
 	}
 	s.render(w, r, http.StatusOK, "repository", data)
+}
+
+// tagRow is a tag, as a repository's page lists it, with its package's
+// security posture if it's been judged (see cachedPosture).
+type tagRow struct {
+	catalog.Tag
+	Status string
+	Class  string
+}
+
+// cachedPosture returns the security posture of the package tag names,
+// if it's been judged and is still fresh. A repository's page shows only
+// these: judging every package it lists, each a scan to read and perhaps
+// signatures to verify, would make it slow.
+func (s *Server) cachedPosture(repository string, tag catalog.Tag) (*posture.Posture, bool) {
+	if tag.Err != nil || tag.Digest == "" {
+		return nil, false
+	}
+	pkg, ok := s.catalog.CachedPackage(repository, tag.Digest)
+	if !ok {
+		return nil, false
+	}
+	return s.postures.Cached(pkg)
+}
+
+// postureOf judges pkg's security posture for its page, or returns why it
+// couldn't.
+func (s *Server) postureOf(ctx context.Context, pkg *catalog.Package) (*postureView, string) {
+	repo, err := s.catalog.Repository(pkg.Repository)
+	if err != nil {
+		return nil, err.Error()
+	}
+	judged, err := s.postures.Evaluate(ctx, repo, pkg)
+	if err != nil {
+		s.logger.Error("judge security posture", "ref", pkg.Ref(), "error", err)
+		return nil, err.Error()
+	}
+	view := newPostureView(judged, pkg)
+	return view, ""
 }
 
 // componentRow is a component, as the package page lists it.
@@ -175,16 +230,21 @@ func (s *Server) packagePage(w http.ResponseWriter, r *http.Request) {
 	}
 	tags := s.catalog.TagsOf(repository, pkg.Digest)
 	command := packageCommand(pkg)
+	judged, postureErr := s.postureOf(r.Context(), pkg)
 	data := struct {
 		Package    *catalog.Package
 		Tags       []string
 		Command    string
 		Components []componentRow
+		Posture    *postureView
+		PostureErr string
 	}{
 		Package:    pkg,
 		Tags:       tags,
 		Command:    command,
 		Components: rows,
+		Posture:    judged,
+		PostureErr: postureErr,
 	}
 	s.render(w, r, http.StatusOK, "package", data)
 }

@@ -138,6 +138,12 @@ func (c *Catalog) Tags(ctx context.Context, repository string) ([]Tag, error) {
 	return tags, nil
 }
 
+// Repository opens repository, once, for reading what the catalog
+// doesn't, such as a package's referrers.
+func (c *Catalog) Repository(repository string) (Repository, error) {
+	return c.repository(repository)
+}
+
 // repository opens repository, once.
 func (c *Catalog) repository(repository string) (Repository, error) {
 	c.mutex.Lock()
