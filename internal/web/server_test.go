@@ -212,8 +212,15 @@ func TestEveryResponseSetsSecurityHeaders(t *testing.T) {
 
 	_, header, _ := get(t, server, "/")
 
-	if policy := header.Get("Content-Security-Policy"); !strings.Contains(policy, "default-src 'none'") {
-		t.Errorf("Content-Security-Policy = %q, want default-src 'none'", policy)
+	policy := header.Get("Content-Security-Policy")
+	for _, want := range []string{"default-src 'none'", "script-src 'self'"} {
+		if !strings.Contains(policy, want) {
+			t.Errorf("Content-Security-Policy = %q, want %s", policy, want)
+		}
+	}
+	// Scripts come only from the server's own files, never inline.
+	if strings.Contains(policy, "unsafe-inline") {
+		t.Errorf("Content-Security-Policy = %q, allows inline script or style", policy)
 	}
 	if nosniff := header.Get("X-Content-Type-Options"); nosniff != "nosniff" {
 		t.Errorf("X-Content-Type-Options = %q, want nosniff", nosniff)
@@ -453,5 +460,43 @@ func TestPackagePageLinksItsDownloads(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("package page lacks %q:\n%s", want, body)
 		}
+	}
+}
+
+func TestEveryPullCommandHasACopyButton(t *testing.T) {
+	server, digest := newTestServer(t)
+
+	_, _, body := get(t, server, "/p/"+webtest.Repository+"@sha256:"+digest)
+
+	commands := []string{
+		"bomify pull registry.example.com/team/app@sha256:" + digest,
+		"oras pull registry.example.com/team/app/generic/tool@sha256:",
+	}
+	for _, command := range commands {
+		// The button copies the very command it's beside, and is hidden
+		// until copy.js shows it.
+		want := `<button type="button" class="copy" data-copy="` + command
+		if !strings.Contains(body, want) {
+			t.Errorf("package page lacks a copy button for %q:\n%s", command, body)
+		}
+	}
+	if buttons := strings.Count(body, `class="copy"`); buttons != len(commands) {
+		t.Errorf("package page has %d copy buttons, want %d, one per command", buttons, len(commands))
+	}
+	if !strings.Contains(body, `<script src="/static/copy.js" defer></script>`) {
+		t.Errorf("package page doesn't load copy.js:\n%s", body)
+	}
+}
+
+func TestCopyScriptIsServed(t *testing.T) {
+	server, _ := newTestServer(t)
+
+	status, header, body := get(t, server, "/static/copy.js")
+
+	if status != http.StatusOK || !strings.Contains(header.Get("Content-Type"), "javascript") {
+		t.Errorf("GET /static/copy.js = %d, %q, want a script", status, header.Get("Content-Type"))
+	}
+	if !strings.Contains(body, "navigator.clipboard") {
+		t.Errorf("copy.js lacks its clipboard code:\n%s", body)
 	}
 }

@@ -18,7 +18,7 @@
 <section>
   <h2>Pull</h2>
   <p>The whole package, verified as its trust rule says:</p>
-  <pre class="command"><code>{{.Command}}</code></pre>
+  <div class="command-line"><pre class="command"><code>{{.Command}}</code></pre>{{template "copy" .Command}}</div>
   <p><a class="button" href="{{.Download}}" download>Download the package</a>
     <span class="muted">A tarball <code>bomify load</code> restores, its signatures and reports included, verified as its trust rule says before it downloads. Take it where there's no registry.</span></p>
 </section>
@@ -145,7 +145,7 @@
         <td>{{if .Version}}{{.Version}}{{else}}-{{end}}</td>
         <td>{{if .Type}}{{.Type}}{{else}}-{{end}}</td>
         <td class="number">{{size .Size}}</td>
-        <td><code class="command">{{.Command}}</code></td>
+        <td><div class="command-line"><code class="command">{{.Command}}</code>{{template "copy" .Command}}</div></td>
         <td>{{if .Files}}<a href="{{.Download}}" download title="Download its files as a .tar.gz">Download</a>{{end}}</td>
       </tr>
 {{end}}    </tbody>

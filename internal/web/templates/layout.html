@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{template "title" .}} · bomify</title>
 <link rel="stylesheet" href="/static/style.css">
+<script src="/static/copy.js" defer></script>
 </head>
 <body>
 <header class="site">
@@ -14,6 +15,15 @@
 <main>
 {{template "content" .}}
 </main>
+<span id="copy-status" class="visually-hidden" aria-live="polite"></span>
 </body>
 </html>
 {{end}}
+
+{{/* copy is a button copying the command it's given to the clipboard.
+It's hidden until copy.js shows it, so a browser running no scripts
+shows only the command, to select. */}}
+{{define "copy"}}<button type="button" class="copy" data-copy="{{.}}" title="Copy to the clipboard" aria-label="Copy the command" hidden>
+  <svg class="icon clipboard" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5.75 1a.75.75 0 0 0-.75.75v.5H3.75A1.75 1.75 0 0 0 2 4v9.25C2 14.22 2.78 15 3.75 15h8.5A1.75 1.75 0 0 0 14 13.25V4a1.75 1.75 0 0 0-1.75-1.75H11v-.5a.75.75 0 0 0-.75-.75Zm.75 1.5h3v1h-3ZM3.75 3.75H5v.5c0 .41.34.75.75.75h4.5a.75.75 0 0 0 .75-.75v-.5h1.25c.14 0 .25.11.25.25v9.25c0 .14-.11.25-.25.25h-8.5a.25.25 0 0 1-.25-.25V4c0-.14.11-.25.25-.25Z"/></svg>
+  <svg class="icon check" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg>
+</button>{{end}}
