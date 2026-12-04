@@ -58,6 +58,9 @@ written, and can still pull each part with its own tool.
   the platform runs needs bomify.
 - `bomify component list`/`pull` lists a package's components and pulls
   one, verified, into a directory, such as a model for a server to load.
+- `bomify serve` (experimental) serves a read-only web UI over your
+  repositories: each package's components and pull commands, whether it
+  passes your security rules, who signed it, and verified downloads.
 
 ![helm pull, docker pull, and modctl pulling the chart, the image, and the model from the package's registry](docsite/docs/assets/demo/pull.gif)
 
