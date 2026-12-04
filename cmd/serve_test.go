@@ -26,7 +26,7 @@ func TestServeIsMarkedExperimental(t *testing.T) {
 func TestServeFlags(t *testing.T) {
 	serve := serveCmd()
 
-	for _, name := range []string{"listen", "repository", "tag-ttl"} {
+	for _, name := range []string{"listen", "repository", "tag-ttl", "cache-dir", "cache-size"} {
 		if serve.Flags().Lookup(name) == nil {
 			t.Errorf("bomify serve: missing --%s", name)
 		}
@@ -67,6 +67,8 @@ func TestServeStopsWhenItsContextEnds(t *testing.T) {
 		listen:       "127.0.0.1:0",
 		repositories: []string{"registry.example.com/team/app"},
 		tagTTL:       time.Minute,
+		cacheDir:     t.TempDir(),
+		cacheSize:    "1GiB",
 	}
 
 	done := make(chan error, 1)
@@ -101,5 +103,28 @@ func TestServeRefusesATaggedRepositoryBeforeListening(t *testing.T) {
 
 	if err == nil || !strings.Contains(err.Error(), "without a tag or digest") {
 		t.Errorf("runServe() error = %v, want the repository check's", err)
+	}
+}
+
+func TestParseSize(t *testing.T) {
+	for _, test := range []struct {
+		size    string
+		want    int64
+		wantErr bool
+	}{
+		{size: "1048576", want: 1 << 20},
+		{size: "500MiB", want: 500 << 20},
+		{size: "20GiB", want: 20 << 30},
+		{size: "1TiB", want: 1 << 40},
+		{size: "64KiB", want: 64 << 10},
+		{size: "10B", want: 10},
+		{size: "20GB", wantErr: true},
+		{size: "-1GiB", wantErr: true},
+		{size: "lots", wantErr: true},
+	} {
+		got, err := parseSize(test.size)
+		if test.wantErr != (err != nil) || got != test.want {
+			t.Errorf("parseSize(%q) = %d, %v, want %d (error %v)", test.size, got, err, test.want, test.wantErr)
+		}
 	}
 }

@@ -228,3 +228,22 @@ h3 {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+
+a.button {
+  display: inline-block;
+  margin-right: 0.5rem;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

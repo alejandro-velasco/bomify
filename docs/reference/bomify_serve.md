@@ -17,9 +17,20 @@ data directory and the package. Reports a "bomify trust" rule can't
 verify count as none, as they do for bomify pull. It also shows who
 signed each package, as the "bomify trust" rule that applies to it
 verifies them, each of the rule's signers in turn, and what its build
-provenance says, verified by the same rule. It reads registries with
-the data directory's credentials ("bomify login"), and needs no login of
-its own, so serve it only where its audience can reach it.
+provenance says, verified by the same rule.
+
+Each package downloads whole, as a tarball "bomify load" restores: the
+package exactly as it's published, its signatures, reports, VEX, and
+provenance included, so "bomify load" verifies it as "bomify pull"
+would. Each component downloads on its own, as a gzipped tarball of its
+files. A download is verified first, as "bomify pull" verifies a
+package; one that fails is refused. Packages are copied once into
+--cache-dir, which keeps the most recently downloaded, up to
+--cache-size.
+
+It reads registries with the data directory's credentials ("bomify
+login"), and needs no login of its own, so serve it only where its
+audience can reach it.
 
 It reads registries as pages are requested, caching what it reads: a
 tag's package for --tag-ttl, since a tag can move, and anything read by
@@ -43,6 +54,8 @@ bomify serve [flags]
 ### Options
 
 ```
+      --cache-dir string         directory to cache downloaded packages in (default: bomify/serve in the user's cache directory)
+      --cache-size string        most the download cache keeps, such as 500MiB or 20GiB (default "20GiB")
   -h, --help                     help for serve
       --listen string            address to listen on, as host:port (default ":8080")
       --repository stringArray   repository to serve, such as registry.example.com/team/app (repeatable; required)
