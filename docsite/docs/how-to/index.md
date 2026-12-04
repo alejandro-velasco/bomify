@@ -25,3 +25,6 @@ Task-focused guides. They assume bomify and the plugins you need are
 - [Updating a composition with Renovate](updating-a-composition-with-renovate.md)
   (experimental): scheduled PRs that bump its versions and recompose its
   SBOM.
+- [Browsing packages in a web UI](browsing-packages-in-a-web-ui.md)
+  (experimental): each package's components and pull commands, security
+  posture, and signers, and verified downloads.

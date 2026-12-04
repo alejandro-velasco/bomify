@@ -29,6 +29,7 @@ nav = [
       { "Saving packages for airgapped environments" = "how-to/saving-packages-for-airgapped-environments.md" },
       { "Signing and verifying packages" = "how-to/signing-and-verifying-packages.md" },
       { "Updating a composition with Renovate" = "how-to/updating-a-composition-with-renovate.md" },
+      { "Browsing packages in a web UI" = "how-to/browsing-packages-in-a-web-ui.md" },
   ] },
   { "Usage" = [
       "usage/index.md",
@@ -126,6 +127,7 @@ nav = [
           { "Builds and tagging" = "development/architecture/builds.md" },
           { "Push and pull" = "development/architecture/registry.md" },
           { "Registry format" = "development/architecture/registry-format.md" },
+          { "Web UI" = "development/architecture/web-ui.md" },
       ] },
       { "Component plugin contract v1" = "development/component-contract.md" },
       { "SBOM generation contract v1" = "development/sbom-contract.md" },
