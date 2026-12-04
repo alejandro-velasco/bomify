@@ -155,10 +155,7 @@ h2 {
 
 pre.command {
   margin: 0;
-  padding: 0.6rem 0.8rem;
   overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: 6px;
 }
 
 code.command {
@@ -248,15 +245,22 @@ a.button {
   white-space: nowrap;
 }
 
+/* A command's box: the command, then its copy button inside the box, at
+   the right. */
 .command-line {
   display: flex;
-  align-items: flex-start;
-  gap: 0.4rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.3rem 0.3rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
 }
 
-.command-line pre.command {
+.command-line pre.command,
+.command-line code.command {
   flex: 1;
   min-width: 0;
+  padding: 0.3rem 0;
 }
 
 button.copy {
@@ -264,9 +268,9 @@ button.copy {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.3rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  padding: 0.35rem;
+  border: none;
+  border-radius: 4px;
   color: var(--muted);
   background: transparent;
   cursor: pointer;
@@ -275,7 +279,12 @@ button.copy {
 button.copy:hover,
 button.copy:focus-visible {
   color: var(--fg);
-  border-color: var(--accent);
+  background: var(--none-bg);
+}
+
+button.copy:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 button.copy .icon {
