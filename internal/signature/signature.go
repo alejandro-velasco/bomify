@@ -214,7 +214,7 @@ func NewVerifier(pluginDir string, policy Policy, logger *slog.Logger) transfer.
 // only if both trust whoever made it. With one signer, its error is
 // returned as is; with more, each failing signer's error is named.
 func VerifySigners(ctx context.Context, target oras.ReadOnlyTarget, ref string, manifest ocispec.Descriptor, pluginDir string, req Requirement, logger *slog.Logger) error {
-	need := req.required()
+	need := req.Required()
 	var verified int
 	var failures []error
 	for _, signer := range req.Signers {
@@ -237,6 +237,35 @@ func VerifySigners(ctx context.Context, target oras.ReadOnlyTarget, ref string, 
 		return errors.Unwrap(failures[0])
 	}
 	return fmt.Errorf("%s: %d of the %d required signers verified: %w", ref, verified, need, errors.Join(failures...))
+}
+
+// SignerResult is how one of a trust rule's signers fared against a
+// package's signatures.
+type SignerResult struct {
+	Signer Signer
+	// Identity is who the signer's plugin says made the signature it
+	// verified, or "" if it verified none.
+	Identity string
+	// Err is why it verified none, or nil.
+	Err error
+}
+
+// VerifiedSigners verifies manifest's signatures with each of req's
+// signers, and returns how each fared, in req's order. Unlike
+// VerifySigners, it carries on past as many as req requires, to say who
+// signed, not only whether enough did.
+func VerifiedSigners(ctx context.Context, target oras.ReadOnlyTarget, ref string, manifest ocispec.Descriptor, pluginDir string, req Requirement, logger *slog.Logger) []SignerResult {
+	results := make([]SignerResult, 0, len(req.Signers))
+	for _, signer := range req.Signers {
+		identity, err := VerifySignature(ctx, target, ref, manifest, pluginDir, signer.plugin(), logger)
+		result := SignerResult{
+			Signer:   signer,
+			Identity: identity,
+			Err:      err,
+		}
+		results = append(results, result)
+	}
+	return results
 }
 
 // VerifySignature requires at least one of manifest's signature referrers in

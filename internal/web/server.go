@@ -20,6 +20,7 @@ import (
 
 	"github.com/platform-tooling/bomify/internal/web/catalog"
 	"github.com/platform-tooling/bomify/internal/web/posture"
+	"github.com/platform-tooling/bomify/internal/web/signers"
 )
 
 //go:embed templates static
@@ -38,14 +39,16 @@ const shortDigestLength = 12
 type Server struct {
 	catalog      *catalog.Catalog
 	postures     *posture.Evaluator
+	signatures   *signers.Evaluator
 	repositories []string
 	pages        map[string]*template.Template
 	logger       *slog.Logger
 }
 
-// New returns a Server that reads repositories through catalog, and
-// judges their packages' security postures with postures.
-func New(catalog *catalog.Catalog, postures *posture.Evaluator, repositories []string, logger *slog.Logger) (*Server, error) {
+// New returns a Server that reads repositories through catalog, judges
+// their packages' security postures with postures, and verifies their
+// signatures with signatures.
+func New(catalog *catalog.Catalog, postures *posture.Evaluator, signatures *signers.Evaluator, repositories []string, logger *slog.Logger) (*Server, error) {
 	pages := map[string]*template.Template{}
 	for _, name := range pageNames {
 		page := template.New(name).Funcs(templateFuncs)
@@ -58,6 +61,7 @@ func New(catalog *catalog.Catalog, postures *posture.Evaluator, repositories []s
 	server := &Server{
 		catalog:      catalog,
 		postures:     postures,
+		signatures:   signatures,
 		repositories: repositories,
 		pages:        pages,
 		logger:       logger,
@@ -127,9 +131,15 @@ func (s *Server) repository(w http.ResponseWriter, r *http.Request) {
 		row := tagRow{
 			Tag: tag,
 		}
-		if judged, ok := s.cachedPosture(repository, tag); ok {
-			row.Status = judged.Status.String()
-			row.Class = statusClass(judged.Status)
+		if pkg, ok := s.cachedPackage(repository, tag); ok {
+			if judged, ok := s.postures.Cached(pkg); ok {
+				row.Status = judged.Status.String()
+				row.Class = statusClass(judged.Status)
+			}
+			if verified, ok := s.signatures.Cached(pkg); ok {
+				row.Signatures = verified.Status.String()
+				row.SignaturesClass = signaturesClass(verified.Status)
+			}
 		}
 		rows = append(rows, row)
 	}
@@ -144,26 +154,41 @@ func (s *Server) repository(w http.ResponseWriter, r *http.Request) {
 }
 
 // tagRow is a tag, as a repository's page lists it, with its package's
-// security posture if it's been judged (see cachedPosture).
+// security posture and signatures if they've been judged since the
+// package was opened (see cachedPackage).
 type tagRow struct {
 	catalog.Tag
-	Status string
-	Class  string
+	Status          string
+	Class           string
+	Signatures      string
+	SignaturesClass string
 }
 
-// cachedPosture returns the security posture of the package tag names,
-// if it's been judged and is still fresh. A repository's page shows only
-// these: judging every package it lists, each a scan to read and perhaps
-// signatures to verify, would make it slow.
-func (s *Server) cachedPosture(repository string, tag catalog.Tag) (*posture.Posture, bool) {
+// cachedPackage returns the package tag names, if it's been read. A
+// repository's page shows the posture and signatures only of these:
+// judging every package it lists, each a scan to read and signatures to
+// verify, would make it slow.
+func (s *Server) cachedPackage(repository string, tag catalog.Tag) (*catalog.Package, bool) {
 	if tag.Err != nil || tag.Digest == "" {
 		return nil, false
 	}
-	pkg, ok := s.catalog.CachedPackage(repository, tag.Digest)
-	if !ok {
-		return nil, false
+	return s.catalog.CachedPackage(repository, tag.Digest)
+}
+
+// signaturesOf verifies pkg's signatures and provenance for its page, or
+// returns why it couldn't.
+func (s *Server) signaturesOf(ctx context.Context, pkg *catalog.Package) (*signaturesView, string) {
+	repo, err := s.catalog.Repository(pkg.Repository)
+	if err != nil {
+		return nil, err.Error()
 	}
-	return s.postures.Cached(pkg)
+	verified, err := s.signatures.Evaluate(ctx, repo, pkg)
+	if err != nil {
+		s.logger.Error("verify signatures", "ref", pkg.Ref(), "error", err)
+		return nil, err.Error()
+	}
+	view := newSignaturesView(verified)
+	return view, ""
 }
 
 // postureOf judges pkg's security posture for its page, or returns why it
@@ -231,20 +256,25 @@ func (s *Server) packagePage(w http.ResponseWriter, r *http.Request) {
 	tags := s.catalog.TagsOf(repository, pkg.Digest)
 	command := packageCommand(pkg)
 	judged, postureErr := s.postureOf(r.Context(), pkg)
+	verified, signaturesErr := s.signaturesOf(r.Context(), pkg)
 	data := struct {
-		Package    *catalog.Package
-		Tags       []string
-		Command    string
-		Components []componentRow
-		Posture    *postureView
-		PostureErr string
+		Package       *catalog.Package
+		Tags          []string
+		Command       string
+		Components    []componentRow
+		Posture       *postureView
+		PostureErr    string
+		Signatures    *signaturesView
+		SignaturesErr string
 	}{
-		Package:    pkg,
-		Tags:       tags,
-		Command:    command,
-		Components: rows,
-		Posture:    judged,
-		PostureErr: postureErr,
+		Package:       pkg,
+		Tags:          tags,
+		Command:       command,
+		Components:    rows,
+		Posture:       judged,
+		PostureErr:    postureErr,
+		Signatures:    verified,
+		SignaturesErr: signaturesErr,
 	}
 	s.render(w, r, http.StatusOK, "package", data)
 }

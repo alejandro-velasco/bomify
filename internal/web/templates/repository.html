@@ -6,7 +6,7 @@
 {{if .Tags}}
 <table>
   <thead>
-    <tr><th scope="col">Tag</th><th scope="col">Digest</th><th scope="col">Created</th><th scope="col">Security</th></tr>
+    <tr><th scope="col">Tag</th><th scope="col">Digest</th><th scope="col">Created</th><th scope="col">Security</th><th scope="col">Signatures</th></tr>
   </thead>
   <tbody>
 {{range .Tags}}    <tr>
@@ -14,6 +14,7 @@
       <td><code title="{{.Digest}}">{{shortDigest .Digest}}</code></td>
       <td>{{if .Err}}<span class="error">{{.Err}}</span>{{else}}{{created .Created}}{{end}}</td>
       <td>{{if .Status}}<span class="badge status {{.Class}}">{{.Status}}</span>{{else}}<span class="muted" title="Open the package to judge it">-</span>{{end}}</td>
+      <td>{{if .Signatures}}<span class="badge status {{.SignaturesClass}}">{{.Signatures}}</span>{{else}}<span class="muted" title="Open the package to verify it">-</span>{{end}}</td>
     </tr>
 {{end}}  </tbody>
 </table>

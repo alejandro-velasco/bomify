@@ -236,8 +236,8 @@ type Requirement struct {
 	Require int
 }
 
-// required is how many of r's signers must verify.
-func (r Requirement) required() int {
+// Required is how many of r's signers must verify.
+func (r Requirement) Required() int {
 	return Rule{Signers: r.Signers, Require: r.Require}.Required()
 }
 

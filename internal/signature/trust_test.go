@@ -66,10 +66,10 @@ func TestPolicyRuleRequirement(t *testing.T) {
 	if !ok || !reflect.DeepEqual(req, Requirement{Signers: signers, Require: 1}) {
 		t.Errorf("For = %+v, %v; want the rule's signers and Require", req, ok)
 	}
-	if got := req.required(); got != 1 {
+	if got := req.Required(); got != 1 {
 		t.Errorf("required = %d, want 1", got)
 	}
-	if got := (Requirement{Signers: signers}).required(); got != 2 {
+	if got := (Requirement{Signers: signers}).Required(); got != 2 {
 		t.Errorf("required with Require 0 = %d, want every signer", got)
 	}
 }

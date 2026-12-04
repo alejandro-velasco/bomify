@@ -5,6 +5,7 @@ package webtest
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,7 +20,10 @@ import (
 	"github.com/platform-tooling/bomify/internal/layout"
 	"github.com/platform-tooling/bomify/internal/oci/push"
 	"github.com/platform-tooling/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/provenance"
 	"github.com/platform-tooling/bomify/internal/security"
+	"github.com/platform-tooling/bomify/internal/signature"
+	"github.com/platform-tooling/bomify/internal/testutil"
 	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
@@ -173,6 +177,81 @@ func AttachReports(t testing.TB, store *oci.Store, manifest ocispec.Descriptor, 
 		reported = append(reported, component)
 	}
 	if _, _, _, err := security.Attach(context.Background(), store, manifest, baseDir, reported, nil); err != nil {
+		t.Fatalf("Attach: %v", err)
+	}
+}
+
+// FakeSigner is the kind InstallSigner installs the fake signing plugin
+// as: it signs with an HMAC keyed by --option key=<key>, and reports the
+// signer as "key:<key>".
+const FakeSigner = "fakesign"
+
+// InstallSigner installs the fake signing plugin into dataDir's plugins.
+func InstallSigner(t testing.TB, dataDir string) {
+	t.Helper()
+	testutil.InstallFakePlugin(t, layout.Plugins(dataDir), FakeSigner)
+}
+
+// SignerPlugin is the fake signing plugin, keyed key.
+func SignerPlugin(key string) signature.Plugin {
+	plugin := signature.Plugin{
+		Kind:    FakeSigner,
+		Options: []string{"key=" + key},
+	}
+	return plugin
+}
+
+// TrustedSigner is a trust rule's signer for the fake signing plugin,
+// keyed key, and named after it.
+func TrustedSigner(key string) signature.Signer {
+	signer := signature.Signer{
+		Name:    key,
+		Kind:    FakeSigner,
+		Options: []string{"key=" + key},
+	}
+	return signer
+}
+
+// Sign signs the package manifest names with key, with the fake signing
+// plugin InstallSigner installed into dataDir.
+func Sign(t testing.TB, store *oci.Store, manifest ocispec.Descriptor, dataDir, key string) {
+	t.Helper()
+	logger := slog.New(slog.DiscardHandler)
+	signer, err := signature.NewSigner(layout.Plugins(dataDir), SignerPlugin(key), logger)
+	if err != nil {
+		t.Fatalf("NewSigner: %v", err)
+	}
+	if err := signer(context.Background(), store, Repository+":latest", manifest); err != nil {
+		t.Fatalf("sign: %v", err)
+	}
+}
+
+// AttachProvenance attaches the build provenance of the package manifest
+// names, attested with key by the fake signing plugin InstallSigner
+// installed into dataDir, or unsigned for key "".
+func AttachProvenance(t testing.TB, store *oci.Store, manifest ocispec.Descriptor, dataDir, key string) {
+	t.Helper()
+	ctx := context.Background()
+	pkg, err := transfer.FetchPackage(ctx, store, manifest)
+	if err != nil {
+		t.Fatalf("FetchPackage: %v", err)
+	}
+	sbomHash := pkg.SBOMManifest.Config.Digest.Encoded()
+	baseDir := t.TempDir()
+	recorder := provenance.NewRecorder()
+	if err := recorder.Write(baseDir, sbomHash, []string{"latest"}); err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	var attest transfer.Attester
+	if key != "" {
+		logger := slog.New(slog.DiscardHandler)
+		plugins := []signature.Plugin{SignerPlugin(key)}
+		_, attest, err = signature.NewSigners(layout.Plugins(dataDir), plugins, logger)
+		if err != nil {
+			t.Fatalf("NewSigners: %v", err)
+		}
+	}
+	if _, _, err := provenance.Attach(ctx, store, Repository+":latest", baseDir, sbomHash, manifest, attest); err != nil {
 		t.Fatalf("Attach: %v", err)
 	}
 }

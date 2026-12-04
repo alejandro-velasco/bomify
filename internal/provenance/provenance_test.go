@@ -330,3 +330,46 @@ func TestCheck(t *testing.T) {
 		}
 	}
 }
+
+func TestDescribe(t *testing.T) {
+	t.Setenv(InvocationIDEnv, "https://ci.example.com/runs/7")
+	dir := record(t, sbomHash)
+	p, _, err := Read(dir, sbomHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	statement, err := NewStatement(p, "app", subjectSum)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	details, err := Describe(statement)
+	if err != nil {
+		t.Fatalf("Describe() error = %v", err)
+	}
+
+	if details.BuilderID != BuilderID || details.BuildType != BuildType {
+		t.Errorf("builder %q, build type %q, want %q, %q", details.BuilderID, details.BuildType, BuilderID, BuildType)
+	}
+	if _, ok := details.BuilderVersions["bomify"]; !ok {
+		t.Errorf("BuilderVersions = %v, want bomify's", details.BuilderVersions)
+	}
+	if details.InvocationID != "https://ci.example.com/runs/7" {
+		t.Errorf("InvocationID = %q", details.InvocationID)
+	}
+	if details.StartedOn.IsZero() || details.FinishedOn.Before(details.StartedOn) {
+		t.Errorf("ran %v to %v, want a start before the finish", details.StartedOn, details.FinishedOn)
+	}
+	// Two components and two plugins.
+	if details.Dependencies != 4 {
+		t.Errorf("Dependencies = %d, want 4", details.Dependencies)
+	}
+}
+
+func TestDescribeRejectsAnotherPredicate(t *testing.T) {
+	statement := []byte(`{"_type":"https://in-toto.io/Statement/v1","subject":[{"name":"app","digest":{"sha256":"` + subjectSum + `"}}],"predicateType":"https://example.com/other","predicate":{}}`)
+
+	if _, err := Describe(statement); err == nil {
+		t.Error("Describe() of another predicate type: nil error")
+	}
+}

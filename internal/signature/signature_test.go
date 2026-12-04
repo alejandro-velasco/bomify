@@ -414,3 +414,27 @@ func TestVerifySkipsAttestations(t *testing.T) {
 		t.Fatalf("Verify error = %v, want the attestation ignored", err)
 	}
 }
+
+func TestVerifiedSignersSaysHowEachFared(t *testing.T) {
+	installFakeSigner(t)
+	store := newStore(t)
+	manifest := pushPackage(t, store, "app:v1", "app")
+	sign(t, store, "app:v1", manifest, "alice")
+	req := Requirement{
+		Signers: signers("carol", "alice"),
+		Require: 1,
+	}
+
+	results := VerifiedSigners(context.Background(), store, "app:v1", manifest, pluginDir, req, discardLogger())
+
+	if len(results) != 2 {
+		t.Fatalf("VerifiedSigners() = %d results, want one per signer: %+v", len(results), results)
+	}
+	carol, alice := results[0], results[1]
+	if carol.Signer.Name != "carol" || carol.Err == nil || carol.Identity != "" {
+		t.Errorf("carol = %+v, want her error and no identity", carol)
+	}
+	if alice.Signer.Name != "alice" || alice.Err != nil || alice.Identity != "key:alice" {
+		t.Errorf("alice = %+v, want her identity, key:alice, though one signer was enough", alice)
+	}
+}
