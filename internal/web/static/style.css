@@ -247,3 +247,58 @@ a.button {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.command-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.command-line pre.command {
+  flex: 1;
+  min-width: 0;
+}
+
+button.copy {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+button.copy:hover,
+button.copy:focus-visible {
+  color: var(--fg);
+  border-color: var(--accent);
+}
+
+button.copy .icon {
+  fill: currentColor;
+}
+
+button.copy .check,
+button.copy.copied .clipboard {
+  display: none;
+}
+
+button.copy.copied .check {
+  display: block;
+  fill: var(--pass-fg);
+}
+
+button.copy[hidden] {
+  display: none;
+}
+
+.offscreen {
+  position: fixed;
+  top: -1000px;
+  left: -1000px;
+  opacity: 0;
+}
