@@ -19,6 +19,7 @@ import (
 	"github.com/opencontainers/go-digest"
 
 	"github.com/platform-tooling/bomify/internal/web/catalog"
+	"github.com/platform-tooling/bomify/internal/web/download"
 	"github.com/platform-tooling/bomify/internal/web/posture"
 	"github.com/platform-tooling/bomify/internal/web/signers"
 )
@@ -40,15 +41,28 @@ type Server struct {
 	catalog      *catalog.Catalog
 	postures     *posture.Evaluator
 	signatures   *signers.Evaluator
+	downloads    *download.Downloader
 	repositories []string
 	pages        map[string]*template.Template
 	logger       *slog.Logger
 }
 
-// New returns a Server that reads repositories through catalog, judges
-// their packages' security postures with postures, and verifies their
-// signatures with signatures.
-func New(catalog *catalog.Catalog, postures *posture.Evaluator, signatures *signers.Evaluator, repositories []string, logger *slog.Logger) (*Server, error) {
+// Options are what a Server is made of.
+type Options struct {
+	// Catalog reads the repositories, and Repositories are the only ones
+	// the server serves.
+	Catalog      *catalog.Catalog
+	Repositories []string
+	// Postures judges packages' security postures, Signatures verifies
+	// their signatures, and Downloads prepares their downloads.
+	Postures   *posture.Evaluator
+	Signatures *signers.Evaluator
+	Downloads  *download.Downloader
+	Logger     *slog.Logger
+}
+
+// New returns a Server made of opts.
+func New(opts Options) (*Server, error) {
 	pages := map[string]*template.Template{}
 	for _, name := range pageNames {
 		page := template.New(name).Funcs(templateFuncs)
@@ -59,12 +73,13 @@ func New(catalog *catalog.Catalog, postures *posture.Evaluator, signatures *sign
 		pages[name] = page
 	}
 	server := &Server{
-		catalog:      catalog,
-		postures:     postures,
-		signatures:   signatures,
-		repositories: repositories,
+		catalog:      opts.Catalog,
+		postures:     opts.Postures,
+		signatures:   opts.Signatures,
+		downloads:    opts.Downloads,
+		repositories: opts.Repositories,
 		pages:        pages,
-		logger:       logger,
+		logger:       opts.Logger,
 	}
 	return server, nil
 }
@@ -75,6 +90,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", s.index)
 	mux.HandleFunc("GET /r/{repository...}", s.repository)
 	mux.HandleFunc("GET /p/{ref...}", s.packagePage)
+	mux.HandleFunc("GET /download/{ref...}", s.download)
 	mux.HandleFunc("GET /healthz", healthz)
 	static, err := fs.Sub(assets, "static")
 	if err != nil {
@@ -211,6 +227,8 @@ func (s *Server) postureOf(ctx context.Context, pkg *catalog.Package) (*postureV
 type componentRow struct {
 	catalog.Component
 	Command string
+	// Download is where to download it.
+	Download string
 }
 
 // packagePage shows a package, by its pinned reference, "<repository>@
@@ -247,20 +265,28 @@ func (s *Server) packagePage(w http.ResponseWriter, r *http.Request) {
 	rows := make([]componentRow, 0, len(pkg.Components))
 	for _, component := range pkg.Components {
 		command := componentCommand(pkg, component)
+		download := componentDownload(pkg, component)
 		row := componentRow{
 			Component: component,
 			Command:   command,
+			Download:  download,
 		}
 		rows = append(rows, row)
 	}
 	tags := s.catalog.TagsOf(repository, pkg.Digest)
 	command := packageCommand(pkg)
+	tagName := ""
+	if len(tags) > 0 {
+		tagName = tags[0]
+	}
+	download := packageDownload(pkg, tagName)
 	judged, postureErr := s.postureOf(r.Context(), pkg)
 	verified, signaturesErr := s.signaturesOf(r.Context(), pkg)
 	data := struct {
 		Package       *catalog.Package
 		Tags          []string
 		Command       string
+		Download      string
 		Components    []componentRow
 		Posture       *postureView
 		PostureErr    string
@@ -270,6 +296,7 @@ func (s *Server) packagePage(w http.ResponseWriter, r *http.Request) {
 		Package:       pkg,
 		Tags:          tags,
 		Command:       command,
+		Download:      download,
 		Components:    rows,
 		Posture:       judged,
 		PostureErr:    postureErr,

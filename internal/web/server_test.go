@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -12,9 +13,13 @@ import (
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
 
+	"github.com/platform-tooling/bomify/internal/layout"
+	"github.com/platform-tooling/bomify/internal/oci/save"
+	"github.com/platform-tooling/bomify/internal/oci/transfer"
 	"github.com/platform-tooling/bomify/internal/security"
 	"github.com/platform-tooling/bomify/internal/signature"
 	"github.com/platform-tooling/bomify/internal/web/catalog"
+	"github.com/platform-tooling/bomify/internal/web/download"
 	"github.com/platform-tooling/bomify/internal/web/posture"
 	"github.com/platform-tooling/bomify/internal/web/signers"
 	"github.com/platform-tooling/bomify/internal/web/webtest"
@@ -43,9 +48,19 @@ func startServer(t *testing.T, open catalog.Opener, dataDir string) *httptest.Se
 	t.Helper()
 	cat := catalog.New(open, time.Minute)
 	logger := slog.New(slog.DiscardHandler)
-	postures := posture.New(dataDir, time.Minute, logger)
-	signatures := signers.New(dataDir, time.Minute, logger)
-	server, err := New(cat, postures, signatures, []string{webtest.Repository}, logger)
+	downloads, err := download.New(dataDir, t.TempDir(), 1<<30, logger)
+	if err != nil {
+		t.Fatalf("download.New() error = %v", err)
+	}
+	opts := Options{
+		Catalog:      cat,
+		Repositories: []string{webtest.Repository},
+		Postures:     posture.New(dataDir, time.Minute, logger),
+		Signatures:   signers.New(dataDir, time.Minute, logger),
+		Downloads:    downloads,
+		Logger:       logger,
+	}
+	server, err := New(opts)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -314,5 +329,129 @@ func TestPackagePageShowsWhoSignedIt(t *testing.T) {
 	_, _, listing := get(t, server, "/r/"+webtest.Repository)
 	if !strings.Contains(listing, `<span class="badge status pass">Verified</span>`) {
 		t.Errorf("repository page lacks the package's verified signatures:\n%s", listing)
+	}
+}
+
+func TestDownloads(t *testing.T) {
+	server, digest := newTestServer(t)
+	pinned := webtest.Repository + "@sha256:" + digest
+	toolHash := layout.PurlHash("pkg:generic/tool@1")
+
+	for _, test := range []struct {
+		name            string
+		path            string
+		wantStatus      int
+		wantType        string
+		wantDisposition string
+		// wantTag is the tag the tarball restores, "" for one that isn't
+		// a package's.
+		wantTag string
+	}{
+		{
+			name:            "the package by digest",
+			path:            "/download/" + pinned,
+			wantStatus:      http.StatusOK,
+			wantType:        "application/x-tar",
+			wantDisposition: `attachment; filename="app-1.0.tar"`,
+			wantTag:         webtest.Repository + ":1.0",
+		},
+		{
+			name:            "the package by tag",
+			path:            "/download/" + webtest.Repository + ":1.0",
+			wantStatus:      http.StatusOK,
+			wantType:        "application/x-tar",
+			wantDisposition: `attachment; filename="app-1.0.tar"`,
+			wantTag:         webtest.Repository + ":1.0",
+		},
+		{
+			name:            "one component",
+			path:            "/download/" + pinned + "?component=" + toolHash,
+			wantStatus:      http.StatusOK,
+			wantType:        "application/gzip",
+			wantDisposition: `attachment; filename="tool-1.tar.gz"`,
+		},
+		{
+			name:       "a component the package hasn't",
+			path:       "/download/" + pinned + "?component=" + strings.Repeat("0", 64),
+			wantStatus: http.StatusNotFound,
+			wantType:   "text/html",
+		},
+		{
+			name:       "a repository the server doesn't serve",
+			path:       "/download/registry.example.com/someone/else:1.0",
+			wantStatus: http.StatusNotFound,
+			wantType:   "text/html",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			status, header, body := get(t, server, test.path)
+
+			if status != test.wantStatus {
+				t.Fatalf("status = %d, want %d:\n%s", status, test.wantStatus, body)
+			}
+			if contentType := header.Get("Content-Type"); !strings.HasPrefix(contentType, test.wantType) {
+				t.Errorf("Content-Type = %q, want %s", contentType, test.wantType)
+			}
+			if disposition := header.Get("Content-Disposition"); disposition != test.wantDisposition {
+				t.Errorf("Content-Disposition = %q, want %q", disposition, test.wantDisposition)
+			}
+			if test.wantTag == "" {
+				return
+			}
+			loadOpts := transfer.Options{
+				Concurrency: 1,
+			}
+			loaded, err := save.Load(context.Background(), t.TempDir(), strings.NewReader(body), loadOpts)
+			if err != nil {
+				t.Fatalf("the tarball doesn't load: %v", err)
+			}
+			if len(loaded) != 1 || loaded[0].Tag != test.wantTag {
+				t.Errorf("loaded %+v, want %s", loaded, test.wantTag)
+			}
+		})
+	}
+}
+
+func TestADownloadThatFailsVerificationIsForbidden(t *testing.T) {
+	store := webtest.NewStore(t)
+	pkg := webtest.Package{
+		Name:       "app",
+		Version:    "1.0",
+		Components: []cdx.Component{webtest.Generic("tool", "1")},
+	}
+	desc := webtest.Push(t, store, "1.0", pkg)
+	dataDir := t.TempDir()
+	rule := signature.Rule{
+		Signers: []signature.Signer{webtest.TrustedSigner("alice")},
+	}
+	if err := signature.SetRule(dataDir, rule); err != nil {
+		t.Fatalf("SetRule: %v", err)
+	}
+	registry := webtest.Registry{Store: store}
+	open := func(string) (catalog.Repository, error) { return registry, nil }
+	server := startServer(t, open, dataDir)
+
+	status, _, body := get(t, server, "/download/"+webtest.Repository+"@"+desc.Digest.String())
+
+	if status != http.StatusForbidden || !strings.Contains(body, "Verification failed") {
+		t.Errorf("status = %d, want %d and why:\n%s", status, http.StatusForbidden, body)
+	}
+}
+
+func TestPackagePageLinksItsDownloads(t *testing.T) {
+	server, digest := newTestServer(t)
+	// The repository's page lists its tags, which the package's download
+	// restores it as.
+	get(t, server, "/r/"+webtest.Repository)
+
+	_, _, body := get(t, server, "/p/"+webtest.Repository+"@sha256:"+digest)
+
+	for _, want := range []string{
+		`href="/download/registry.example.com/team/app@sha256:` + digest + `?tag=1.0"`,
+		`href="/download/registry.example.com/team/app@sha256:` + digest + `?component=` + layout.PurlHash("pkg:generic/tool@1") + `"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("package page lacks %q:\n%s", want, body)
+		}
 	}
 }
