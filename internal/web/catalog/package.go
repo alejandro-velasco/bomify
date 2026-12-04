@@ -1,11 +1,9 @@
 package catalog
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
@@ -17,6 +15,7 @@ import (
 
 	"github.com/platform-tooling/bomify/internal/oci/pull"
 	"github.com/platform-tooling/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/sbom"
 )
 
 // ErrNotFound is the error of a tag or digest a repository doesn't have.
@@ -27,6 +26,9 @@ var ErrNotFound = errors.New("not found")
 type Package struct {
 	Repository string
 	Digest     digest.Digest
+	// Descriptor is the package's index's, the subject of its signatures
+	// and reports.
+	Descriptor ocispec.Descriptor
 	// Name and Version are the SBOM's metadata.component's, or "" for an
 	// SBOM without one.
 	Name    string
@@ -110,6 +112,16 @@ func (c *Catalog) TagsOf(repository string, dgst digest.Digest) []string {
 	return names
 }
 
+// CachedPackage returns the package dgst names in repository if it's
+// already been read, without reading it.
+func (c *Catalog) CachedPackage(repository string, dgst digest.Digest) (*Package, bool) {
+	key := repository + "@" + dgst.String()
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	pkg, ok := c.packages[key]
+	return pkg, ok
+}
+
 // Package reads the package dgst names in repository, once per digest.
 // It fails with ErrNotFound if the repository has no such digest, and
 // ErrNotPackage if it isn't a bomify package.
@@ -168,6 +180,7 @@ func (c *Catalog) readPackage(ctx context.Context, repository string, dgst diges
 	pkg := &Package{
 		Repository: repository,
 		Digest:     desc.Digest,
+		Descriptor: desc,
 		Created:    created,
 		Components: described,
 	}
@@ -228,14 +241,8 @@ func readMetadata(ctx context.Context, repo Repository, desc ocispec.Descriptor)
 	if err != nil {
 		return nil, err
 	}
-	format := cdx.BOMFileFormatJSON
-	if strings.HasSuffix(desc.MediaType, "+xml") {
-		format = cdx.BOMFileFormatXML
-	}
-	var bom cdx.BOM
-	reader := bytes.NewReader(data)
-	decoder := cdx.NewBOMDecoder(reader, format)
-	if err := decoder.Decode(&bom); err != nil {
+	bom, err := sbom.LoadBytes(data)
+	if err != nil {
 		return nil, err
 	}
 	if bom.Metadata == nil {

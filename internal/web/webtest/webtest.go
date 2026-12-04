@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
@@ -18,6 +19,8 @@ import (
 	"github.com/platform-tooling/bomify/internal/layout"
 	"github.com/platform-tooling/bomify/internal/oci/push"
 	"github.com/platform-tooling/bomify/internal/oci/transfer"
+	"github.com/platform-tooling/bomify/internal/security"
+	pluginlib "github.com/platform-tooling/bomify/pkg/plugin"
 )
 
 // Repository is the repository packages are pushed as, though they're
@@ -122,6 +125,56 @@ func Push(t testing.TB, store *oci.Store, tag string, pkg Package) ocispec.Descr
 		t.Fatalf("untag %s: %v", ref, err)
 	}
 	return desc
+}
+
+// Scanner is the scanner AttachReports' reports name.
+const Scanner = "grype"
+
+// Vulnerability is one vulnerability a report finds.
+type Vulnerability struct {
+	ID       string
+	Severity cdx.Severity
+}
+
+// AttachReports publishes a scan of the package manifest names, as push
+// attaches one: a report by Scanner of each component vulnerabilities
+// has an entry for, finding those vulnerabilities in it. A component
+// with no entry gets no report.
+func AttachReports(t testing.TB, store *oci.Store, manifest ocispec.Descriptor, components []cdx.Component, vulnerabilities map[string][]Vulnerability) {
+	t.Helper()
+	baseDir := t.TempDir()
+	scannedAt := time.Date(2026, 3, 5, 6, 7, 0, 0, time.UTC)
+	var reported []cdx.Component
+	for _, component := range components {
+		found, ok := vulnerabilities[component.PackageURL]
+		if !ok {
+			continue
+		}
+		result := pluginlib.SecurityResult{
+			Vulnerabilities: []cdx.Vulnerability{},
+		}
+		for _, vulnerability := range found {
+			entry := cdx.Vulnerability{
+				ID:      vulnerability.ID,
+				Ratings: &[]cdx.VulnerabilityRating{{Severity: vulnerability.Severity}},
+				Affects: &[]cdx.Affects{{Ref: component.PackageURL}},
+			}
+			result.Vulnerabilities = append(result.Vulnerabilities, entry)
+		}
+		report := security.NewReport(component, result, Scanner, scannedAt)
+		componentReport := security.ComponentReport{
+			Component: component,
+			Scanner:   Scanner,
+			Report:    report,
+		}
+		if _, err := security.WriteReport(baseDir, componentReport); err != nil {
+			t.Fatalf("WriteReport: %v", err)
+		}
+		reported = append(reported, component)
+	}
+	if _, _, _, err := security.Attach(context.Background(), store, manifest, baseDir, reported, nil); err != nil {
+		t.Fatalf("Attach: %v", err)
+	}
 }
 
 // writeSBOM writes pkg's SBOM, returning its path.

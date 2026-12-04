@@ -212,24 +212,12 @@ func filterByPurl(descs []ocispec.Descriptor, keep func(purl string) bool) []oci
 // referrer. A package with no report referrer restores none, and no
 // error; any error is why none were restored.
 func restoreReports(ctx context.Context, target oras.ReadOnlyTarget, ref string, manifest ocispec.Descriptor, dataDir string, concurrency int, progress transfer.ProgressFunc, verify transfer.Verifier, keep func(purl string) bool) ([]RestoredLayer, error) {
-	referrers, err := security.ReportReferrers(ctx, target, manifest)
+	referrer, reportDescs, err := security.NewestReports(ctx, target, ref, manifest, verify)
 	if err != nil {
 		return nil, err
 	}
-	if len(referrers) == 0 {
+	if referrer.Digest == "" {
 		return nil, nil
-	}
-	newest := referrers[0]
-
-	if verify != nil {
-		if err := verify(ctx, target, ref, newest); err != nil {
-			return nil, fmt.Errorf("verify vulnerability reports %s: %w", newest.Digest, err)
-		}
-	}
-
-	reportDescs, err := security.FetchReports(ctx, target, newest)
-	if err != nil {
-		return nil, err
 	}
 	reportDescs = filterByPurl(reportDescs, keep)
 

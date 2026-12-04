@@ -151,6 +151,65 @@ func FetchReports(ctx context.Context, target content.ReadOnlyStorage, referrer 
 	return transfer.ReferrerLayers(ctx, target, referrer, transfer.VulnerabilityReportMediaType)
 }
 
+// NewestReports returns the newest of manifest's vulnerability report
+// referrers in target, the only one pull restores, and its report layers.
+// With a non-nil verify, the referrer must pass it as ref's, as the
+// package itself does, or NewestReports fails. referrer is the zero
+// descriptor, and layers nil, if manifest has none.
+func NewestReports(ctx context.Context, target oras.ReadOnlyTarget, ref string, manifest ocispec.Descriptor, verify transfer.Verifier) (referrer ocispec.Descriptor, layers []ocispec.Descriptor, err error) {
+	referrers, err := ReportReferrers(ctx, target, manifest)
+	if err != nil {
+		return ocispec.Descriptor{}, nil, err
+	}
+	if len(referrers) == 0 {
+		return ocispec.Descriptor{}, nil, nil
+	}
+	newest := referrers[0]
+
+	if verify != nil {
+		if err := verify(ctx, target, ref, newest); err != nil {
+			return ocispec.Descriptor{}, nil, fmt.Errorf("verify vulnerability reports %s: %w", newest.Digest, err)
+		}
+	}
+
+	layers, err = FetchReports(ctx, target, newest)
+	if err != nil {
+		return ocispec.Descriptor{}, nil, err
+	}
+	return newest, layers, nil
+}
+
+// maxReportSize bounds a report layer ReadReportLayer reads into memory:
+// a scan of a large image reports on every package inside it.
+const maxReportSize = 64 << 20
+
+// ReadReportLayer reads the report layer desc, one of a vulnerability
+// report referrer's (see FetchReports), from target: the component it
+// reports on, by its purl annotation, the scanner that produced it, and
+// the report.
+func ReadReportLayer(ctx context.Context, target content.Fetcher, desc ocispec.Descriptor) (purl, scanner string, report *cdx.BOM, err error) {
+	purl = desc.Annotations[transfer.AnnotationPurl]
+	if purl == "" {
+		return "", "", nil, fmt.Errorf("vulnerability report %s has no %s annotation", desc.Digest, transfer.AnnotationPurl)
+	}
+	scanner = desc.Annotations[AnnotationScanPlugin]
+	if err := CheckScanner(scanner); err != nil {
+		return "", "", nil, fmt.Errorf("vulnerability report %s (%s annotation): %w", desc.Digest, AnnotationScanPlugin, err)
+	}
+	if desc.Size > maxReportSize {
+		return "", "", nil, fmt.Errorf("vulnerability report %s is %d bytes, over the %d it may be", desc.Digest, desc.Size, maxReportSize)
+	}
+	data, err := content.FetchAll(ctx, target, desc)
+	if err != nil {
+		return "", "", nil, fmt.Errorf("fetch vulnerability report %s: %w", desc.Digest, err)
+	}
+	report, err = sbom.LoadBytes(data)
+	if err != nil {
+		return "", "", nil, fmt.Errorf("decode vulnerability report %s: %w", desc.Digest, err)
+	}
+	return purl, scanner, report, nil
+}
+
 // PruneTarget is a target PruneReferrers can list and delete referrers
 // in, such as a remote.Repository.
 type PruneTarget interface {
