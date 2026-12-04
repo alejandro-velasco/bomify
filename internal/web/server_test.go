@@ -13,8 +13,10 @@ import (
 	cdx "github.com/CycloneDX/cyclonedx-go"
 
 	"github.com/platform-tooling/bomify/internal/security"
+	"github.com/platform-tooling/bomify/internal/signature"
 	"github.com/platform-tooling/bomify/internal/web/catalog"
 	"github.com/platform-tooling/bomify/internal/web/posture"
+	"github.com/platform-tooling/bomify/internal/web/signers"
 	"github.com/platform-tooling/bomify/internal/web/webtest"
 )
 
@@ -42,7 +44,8 @@ func startServer(t *testing.T, open catalog.Opener, dataDir string) *httptest.Se
 	cat := catalog.New(open, time.Minute)
 	logger := slog.New(slog.DiscardHandler)
 	postures := posture.New(dataDir, time.Minute, logger)
-	server, err := New(cat, postures, []string{webtest.Repository}, logger)
+	signatures := signers.New(dataDir, time.Minute, logger)
+	server, err := New(cat, postures, signatures, []string{webtest.Repository}, logger)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -263,5 +266,53 @@ func TestPackagePageShowsItsSecurityPosture(t *testing.T) {
 	_, _, listing := get(t, server, "/r/"+webtest.Repository)
 	if !strings.Contains(listing, `<span class="badge status fail">Fail</span>`) {
 		t.Errorf("repository page lacks the package's judged status:\n%s", listing)
+	}
+}
+
+func TestPackagePageShowsWhoSignedIt(t *testing.T) {
+	store := webtest.NewStore(t)
+	pkg := webtest.Package{
+		Name:       "app",
+		Version:    "1.0",
+		Components: []cdx.Component{webtest.Generic("tool", "1")},
+	}
+	desc := webtest.Push(t, store, "1.0", pkg)
+	dataDir := t.TempDir()
+	webtest.InstallSigner(t, dataDir)
+	webtest.Sign(t, store, desc, dataDir, "alice")
+	webtest.AttachProvenance(t, store, desc, dataDir, "alice")
+	rule := signature.Rule{
+		Signers: []signature.Signer{webtest.TrustedSigner("alice"), webtest.TrustedSigner("bob")},
+		Require: 1,
+	}
+	if err := signature.SetRule(dataDir, rule); err != nil {
+		t.Fatalf("SetRule: %v", err)
+	}
+	registry := webtest.Registry{Store: store}
+	open := func(string) (catalog.Repository, error) { return registry, nil }
+	server := startServer(t, open, dataDir)
+
+	status, _, body := get(t, server, "/p/"+webtest.Repository+"@"+desc.Digest.String())
+
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want %d:\n%s", status, http.StatusOK, body)
+	}
+	for _, want := range []string{
+		`Signatures <span class="badge status pass">Verified</span>`,
+		"requires 1 of its 2 signers, and 1 verified",
+		`<span class="verified">key:alice</span>`,
+		"Not verified:",
+		`Build provenance <span class="badge status pass">Verified</span>`,
+		"Attested by <span class=\"verified\">key:alice</span>",
+		"https://github.com/platform-tooling/bomify",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("package page lacks %q:\n%s", want, body)
+		}
+	}
+
+	_, _, listing := get(t, server, "/r/"+webtest.Repository)
+	if !strings.Contains(listing, `<span class="badge status pass">Verified</span>`) {
+		t.Errorf("repository page lacks the package's verified signatures:\n%s", listing)
 	}
 }

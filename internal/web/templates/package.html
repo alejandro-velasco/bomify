@@ -80,6 +80,57 @@
 </section>
 
 <section>
+  <h2>Signatures{{with .Signatures}} <span class="badge status {{.Class}}">{{.Status}}</span>{{end}}</h2>
+  {{if .SignaturesErr}}
+  <p class="error">Couldn't verify this package's signatures: {{.SignaturesErr}}</p>
+  {{end}}
+  {{with .Signatures}}
+  <p>{{.Rule}}</p>
+
+  {{if .Signers}}
+  <table>
+    <thead>
+      <tr><th scope="col">Signer</th><th scope="col">Plugin</th><th scope="col">Signed by</th></tr>
+    </thead>
+    <tbody>
+{{range .Signers}}      <tr>
+        <td>{{if .Name}}{{.Name}}{{else}}<span class="muted">unnamed</span>{{end}}</td>
+        <td>{{.Plugin}}</td>
+        <td>{{if .Identity}}<span class="verified">{{.Identity}}</span>{{else}}<span class="error">Not verified: {{.Err}}</span>{{end}}</td>
+      </tr>
+{{end}}    </tbody>
+  </table>
+  {{end}}
+
+  {{if .Signatures}}
+  <table>
+    <thead>
+      <tr><th scope="col">Signature</th><th scope="col">Plugin</th><th scope="col">Signed</th></tr>
+    </thead>
+    <tbody>
+{{range .Signatures}}      <tr>
+        <td><code title="{{.Digest}}">{{.Digest}}</code></td>
+        <td>{{.Plugin}}</td>
+        <td>{{.Created}}</td>
+      </tr>
+{{end}}    </tbody>
+  </table>
+  {{end}}
+
+  {{with .Provenance}}
+  <h3>Build provenance <span class="badge status {{.Class}}">{{.Status}}</span></h3>
+  {{if .Signer}}<p>Attested by <span class="verified">{{.Signer}}</span>.</p>{{end}}
+  {{if .Note}}<p class="muted">{{.Note}}</p>{{end}}
+  {{if .Facts}}
+  <dl class="facts">
+{{range .Facts}}    <dt>{{.Name}}</dt><dd>{{.Value}}</dd>
+{{end}}  </dl>
+  {{end}}
+  {{end}}
+  {{end}}
+</section>
+
+<section>
   <h2>Components</h2>
   {{if .Components}}
   <table>

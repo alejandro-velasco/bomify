@@ -30,35 +30,43 @@ func NewProvenanceVerifier(pluginDir string, policy Policy, logger *slog.Logger)
 		if !ok {
 			return fmt.Errorf("provenance verification needs a signature verifier: pass --verify or add a \"bomify trust\" rule matching %s", ref)
 		}
-
-		if !isSHA256(manifest.Digest) {
-			return fmt.Errorf("provenance: manifest digest %s isn't SHA-256, as provenance names packages by", manifest.Digest)
-		}
-		sbom, err := sbomDigest(ctx, target, manifest)
-		if err != nil {
-			return err
-		}
-		check := func(statement []byte) error { return provenance.Check(statement, manifest.Digest.Encoded(), sbom) }
-
-		var failures []error
-		for _, signer := range req.Signers {
-			_, identity, err := VerifyAttestation(ctx, target, ref, manifest, provenance.PredicateType, pluginDir, signer.plugin(), check, logger)
-			if err == nil {
-				logger.Info("provenance verified", "reference", ref, "plugin", signer.Kind, "signer", identity, "name", signer.Name)
-				return nil
-			}
-			failure := &SignerError{
-				Name: signer.Name,
-				Err:  err,
-			}
-			failures = append(failures, failure)
-		}
-		if len(req.Signers) == 1 {
-			// A single signer, as with --verify: its own error says it all.
-			return fmt.Errorf("provenance: %w", errors.Unwrap(failures[0]))
-		}
-		return fmt.Errorf("provenance: no signer verified it: %w", errors.Join(failures...))
+		_, _, err := VerifyProvenance(ctx, target, ref, manifest, pluginDir, req, logger)
+		return err
 	}
+}
+
+// VerifyProvenance requires manifest to carry build provenance (see
+// internal/provenance), attested by someone one of req's signers trusts,
+// that passes provenance.Check, and returns its statement and who
+// attested it. One trusted attestation is enough, whatever req.Require.
+func VerifyProvenance(ctx context.Context, target oras.ReadOnlyTarget, ref string, manifest ocispec.Descriptor, pluginDir string, req Requirement, logger *slog.Logger) (statement []byte, signer string, err error) {
+	if !isSHA256(manifest.Digest) {
+		return nil, "", fmt.Errorf("provenance: manifest digest %s isn't SHA-256, as provenance names packages by", manifest.Digest)
+	}
+	sbom, err := sbomDigest(ctx, target, manifest)
+	if err != nil {
+		return nil, "", err
+	}
+	check := func(statement []byte) error { return provenance.Check(statement, manifest.Digest.Encoded(), sbom) }
+
+	var failures []error
+	for _, trusted := range req.Signers {
+		statement, identity, err := VerifyAttestation(ctx, target, ref, manifest, provenance.PredicateType, pluginDir, trusted.plugin(), check, logger)
+		if err == nil {
+			logger.Info("provenance verified", "reference", ref, "plugin", trusted.Kind, "signer", identity, "name", trusted.Name)
+			return statement, identity, nil
+		}
+		failure := &SignerError{
+			Name: trusted.Name,
+			Err:  err,
+		}
+		failures = append(failures, failure)
+	}
+	if len(req.Signers) == 1 {
+		// A single signer, as with --verify: its own error says it all.
+		return nil, "", fmt.Errorf("provenance: %w", errors.Unwrap(failures[0]))
+	}
+	return nil, "", fmt.Errorf("provenance: no signer verified it: %w", errors.Join(failures...))
 }
 
 // sbomDigest returns the hex SHA-256 of the SBOM of the package whose

@@ -222,3 +222,9 @@ h3 {
 .severity.info {
   color: var(--low);
 }
+
+.verified {
+  color: var(--pass-fg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

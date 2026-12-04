@@ -7,8 +7,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -24,6 +22,7 @@ import (
 	"github.com/platform-tooling/bomify/internal/security"
 	"github.com/platform-tooling/bomify/internal/signature"
 	"github.com/platform-tooling/bomify/internal/web/catalog"
+	"github.com/platform-tooling/bomify/internal/web/stamp"
 )
 
 // Status is a package's posture, in short.
@@ -161,24 +160,10 @@ func (e *Evaluator) Evaluate(ctx context.Context, target oras.ReadOnlyTarget, pk
 	return posture, nil
 }
 
-// key is pkg's cache key: its reference, and when each rule file it's
-// judged by last changed, so changing one judges it again.
+// key is pkg's cache key: its reference, and when the rules it's judged
+// by last changed, so changing one judges it again.
 func (e *Evaluator) key(pkg *catalog.Package) string {
-	files := []string{
-		layout.ScanConfig(e.dataDir),
-		layout.TrustConfig(e.dataDir),
-		filepath.Join(layout.VEX(e.dataDir), "index.json"),
-		filepath.Join(layout.Keys(e.dataDir), "index.json"),
-	}
-	stamps := make([]string, 0, len(files))
-	for _, file := range files {
-		stamp := "-"
-		if info, err := os.Stat(file); err == nil {
-			stamp = info.ModTime().UTC().Format(time.RFC3339Nano)
-		}
-		stamps = append(stamps, stamp)
-	}
-	return pkg.Ref() + " " + strings.Join(stamps, " ")
+	return pkg.Ref() + " " + stamp.Rules(e.dataDir)
 }
 
 // evaluate judges pkg's posture as bomify pull's gate would judge the
