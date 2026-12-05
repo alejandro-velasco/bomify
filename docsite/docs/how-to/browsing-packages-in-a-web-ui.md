@@ -5,8 +5,8 @@ status: experimental
 
 # Browsing packages in a web UI
 
-`bomify serve` runs a read-only web UI over the repositories you give
-it. For each package, it shows:
+`bomify serve` runs a read-only web UI over a registry, or part of one:
+it searches every bomify package there, and for each, it shows:
 - its components, and the commands that pull each one, ready to copy;
 - whether it passes your security rules;
 - who signed it, and its build provenance.
@@ -21,35 +21,68 @@ first. It judges everything with your data directory's own rules, as
     flags, pages, and behavior may change in any release, without a
     major version.
 
-## 1. Serve your repositories
+## 1. Serve your registry
 
-Name each repository it serves with `--repository`. It serves only
-those:
+Name the registry it serves with `--registry`: a whole registry, or a
+repository path in one, such as a team's, serving every repository
+under it. It serves only those, and you can name several:
 
 ```sh
-bomify serve \
-  --repository registry.example.com/team/app \
-  --repository registry.example.com/team/llm-serving
+bomify serve --registry registry.example.com/team
 ```
 
-Open <http://localhost:8080>. The home page lists the packages in every
-repository, by tag, newest first. Filter them, from the top of the page,
-by repository, security status, and signature status, or search by
-repository or tag. Check several values of one filter to see packages
-with any of them. The sidebar, on every page, leads back to the
-packages, or to one repository's. `--listen` picks another address,
-such as `127.0.0.1:9000`.
+It assumes a [CNCF Distribution](https://distribution.github.io/distribution/)
+registry, and crawls its catalog to find the repositories. Other
+registries that serve the same catalog API may work, untested; GHCR and
+Docker Hub don't serve it. It reads the registry with your data
+directory's credentials, so log in first (see
+[`bomify login`](../usage/reference/bomify_login.md)). With token auth,
+they need the `registry:catalog:*` scope, which a token server often
+grants only to admins.
 
-It reads registries with your data directory's credentials, so log in
-first for a private one (see [`bomify login`](../usage/reference/bomify_login.md)).
-It caches what it reads: a repository's tags for `--tag-ttl` (a minute
-by default), and anything read by digest for as long as it runs.
+Open <http://localhost:8080>. The home page searches every package it's
+found, by package name, component, purl, repository, or tag, each word
+matching the start of one. Filter the results by repository, security,
+signatures, and component type; check several values of one filter to
+see packages with any of them. The sidebar leads back to the search,
+or to one registry's packages. `--listen` picks another address, such
+as `127.0.0.1:9000`.
+
+The first time it starts, it crawls the registry, and the home page
+fills in as it goes. It keeps what it finds in an index in
+`--cache-dir`, so a restart searches at once, and crawls again every
+`--crawl-interval` (30 minutes by default), reading only what's new.
 
 From the container image, which has every plugin installed:
 
 ```sh
 docker run --rm -p 8080:8080 ghcr.io/platform-tooling/bomify:<version> \
-  serve --repository registry.example.com/team/app
+  serve --registry registry.example.com/team
+```
+
+### See pushes as they happen
+
+Between crawls, a push shows once the next one finds it. To show it
+within seconds, have the registry tell the server: give the server a
+token in a file,
+
+```sh
+bomify serve --registry registry.example.com/team --hook-token-file /run/secrets/hook-token
+```
+
+and add an endpoint to the registry's `config.yml` sending it:
+
+```yaml
+notifications:
+  endpoints:
+    - name: bomify-serve
+      url: http://bomify-serve:8080/hooks/distribution
+      headers:
+        Authorization:
+          - Bearer <the token>
+      timeout: 5s
+      threshold: 5
+      backoff: 10s
 ```
 
 ## 2. Give it rules to judge by
@@ -143,8 +176,9 @@ into `--cache-dir`, keeping the most recently downloaded up to
 
 ## Who can reach it
 
-The UI has no login: anyone who can reach it sees every package it
-serves, read with your credentials. Serve it only where its audience
+The UI has no login: anyone who can reach it sees every package your
+credentials can read under `--registry`, so name only the part of the
+registry its audience should see. Serve it only where its audience
 can reach it, such as behind your network's boundary, or a reverse
 proxy that adds TLS and authentication.
 

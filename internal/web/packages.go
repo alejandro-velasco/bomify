@@ -2,73 +2,52 @@ package web
 
 import (
 	"cmp"
-	"context"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
+	"time"
 
-	"github.com/platform-tooling/bomify/internal/web/catalog"
+	"github.com/platform-tooling/bomify/internal/web/index"
+	"github.com/platform-tooling/bomify/internal/web/posture"
+	"github.com/platform-tooling/bomify/internal/web/signers"
 )
 
-// packagesPageSize is how many packages the packages page lists at once.
+// packagesPageSize is how many packages the search page lists at once.
 const packagesPageSize = 200
 
-// notChecked labels a package whose posture or signatures haven't been
-// judged since it was last opened (see cachedPackage).
-const notChecked = "Not checked"
-
-// packagesFilter is what the packages page is filtered to, from its
-// query: repository, security, and signatures, each repeatable, and q, a
-// search of repositories and tags. A package passes a field with any of
-// its values, and the filter if it passes every field. An empty field
-// filters nothing.
+// packagesFilter is what the search page searches for, from its query:
+// q, its text; scope, one of the server's scopes to search within; and
+// repository, security, signatures, and type, each repeatable. A package
+// passes a field with any of its values, and the filter if it passes
+// every field. An empty field filters nothing.
 type packagesFilter struct {
+	Query        string
+	Scope        string
 	Repositories []string
 	Security     []string
 	Signatures   []string
-	Query        string
+	Types        []string
 	Page         int
 }
 
-// parsePackagesFilter reads the packages page's filter from its query.
+// parsePackagesFilter reads the search page's filter from its query.
 func parsePackagesFilter(query url.Values) packagesFilter {
 	page, err := strconv.Atoi(query.Get("page"))
 	if err != nil || page < 1 {
 		page = 1
 	}
 	filter := packagesFilter{
+		Query:        strings.TrimSpace(query.Get("q")),
+		Scope:        query.Get("scope"),
 		Repositories: query["repository"],
 		Security:     query["security"],
 		Signatures:   query["signatures"],
-		Query:        strings.TrimSpace(query.Get("q")),
+		Types:        query["type"],
 		Page:         page,
 	}
 	return filter
-}
-
-// matches reports whether row passes the filter.
-func (f packagesFilter) matches(row packageRow) bool {
-	if !anyOf(f.Repositories, row.Repository) {
-		return false
-	}
-	if !anyOf(f.Security, optionValue(row.Security())) {
-		return false
-	}
-	if !anyOf(f.Signatures, optionValue(row.SignedBy())) {
-		return false
-	}
-	if f.Query != "" {
-		query := strings.ToLower(f.Query)
-		repository := strings.ToLower(row.Repository)
-		tag := strings.ToLower(row.Name)
-		if !strings.Contains(repository, query) && !strings.Contains(tag, query) {
-			return false
-		}
-	}
-	return true
 }
 
 // encode is the filter as a page's query, at page.
@@ -78,6 +57,7 @@ func (f packagesFilter) encode(page int) string {
 		"repository": f.Repositories,
 		"security":   f.Security,
 		"signatures": f.Signatures,
+		"type":       f.Types,
 	} {
 		for _, value := range values {
 			query.Add(name, value)
@@ -86,54 +66,30 @@ func (f packagesFilter) encode(page int) string {
 	if f.Query != "" {
 		query.Set("q", f.Query)
 	}
+	if f.Scope != "" {
+		query.Set("scope", f.Scope)
+	}
 	if page > 1 {
 		query.Set("page", strconv.Itoa(page))
 	}
 	return query.Encode()
 }
 
-// packageRow is a tag, as the packages page lists it, with its package's
-// security posture and signatures if they've been judged since the
-// package was opened (see cachedPackage).
+// packageRow is a tag, as the search page lists it, with its package.
 type packageRow struct {
-	Repository string
-	catalog.Tag
-	Status          string
-	Class           string
-	Signatures      string
+	index.Result
+	SecurityClass   string
 	SignaturesClass string
 }
 
-// Security is the row's posture, or notChecked.
-func (r packageRow) Security() string {
-	if r.Status == "" {
-		return notChecked
-	}
-	return r.Status
-}
-
-// SignedBy is the row's signature status, or notChecked.
-func (r packageRow) SignedBy() string {
-	if r.Signatures == "" {
-		return notChecked
-	}
-	return r.Signatures
-}
-
-// unreadable is a repository the packages page couldn't list.
-type unreadable struct {
-	Repository string
-	Err        error
-}
-
-// packagesView is the packages page.
+// packagesView is the search page.
 type packagesView struct {
 	Filter packagesFilter
 	// Facets are the fields the filter offers, each value with how many
-	// packages have it.
+	// packages matching the search have it.
 	Facets []facet
 	// Rows are this page's packages, First to Last of Matched, out of
-	// Total.
+	// Total in the scope searched.
 	Rows    []packageRow
 	Total   int
 	Matched int
@@ -143,137 +99,81 @@ type packagesView struct {
 	PreviousURL string
 	NextURL     string
 	ResetURL    string
-	// Unreadable are the repositories whose tags couldn't be listed.
-	Unreadable []unreadable
+	// Crawled is when the index last finished crawling the scopes, or
+	// the zero time if it's crawling them for the first time.
+	Crawled time.Time
 }
 
-// index lists the packages in every repository the server serves, by
-// tag, newest first, filtered as its query says.
-func (s *Server) index(w http.ResponseWriter, r *http.Request) {
-	rows, failed := s.packageRows(r.Context())
-	if len(failed) > 0 && len(failed) == len(s.repositories) {
-		var reasons []string
-		for _, repository := range failed {
-			reasons = append(reasons, repository.Repository+": "+repository.Err.Error())
+// home is the search page: it searches the index of the server's scopes,
+// as its query says.
+func (s *Server) home(w http.ResponseWriter, r *http.Request) {
+	filter := parsePackagesFilter(r.URL.Query())
+	scopes := s.scopeNames()
+	if filter.Scope != "" {
+		if !slices.Contains(scopes, filter.Scope) {
+			s.renderError(w, r, http.StatusNotFound, "Not found", filter.Scope+" isn't something this server serves.")
+			return
 		}
-		s.renderError(w, r, http.StatusBadGateway, "Couldn't read the repositories", strings.Join(reasons, "\n"))
+		scopes = []string{filter.Scope}
+	}
+	query := index.Query{
+		Text:         filter.Query,
+		Scopes:       scopes,
+		Repositories: filter.Repositories,
+		Security:     filter.Security,
+		Signatures:   filter.Signatures,
+		Types:        filter.Types,
+		Stamp:        s.rulesStamp(),
+		Offset:       (filter.Page - 1) * packagesPageSize,
+		Limit:        packagesPageSize,
+	}
+	results, err := s.packages.Search(r.Context(), query)
+	if err != nil {
+		s.logger.Error("search", "error", err)
+		s.renderError(w, r, http.StatusInternalServerError, "Couldn't search", err.Error())
 		return
 	}
-	filter := parsePackagesFilter(r.URL.Query())
-	view := newPackagesView(rows, s.repositories, filter)
-	view.Unreadable = failed
+	span := paginate(results.Matched, filter.Page, packagesPageSize)
+	if span.Page != filter.Page {
+		// Past the last page: the last page.
+		query.Offset = span.Start
+		results, err = s.packages.Search(r.Context(), query)
+		if err != nil {
+			s.renderError(w, r, http.StatusInternalServerError, "Couldn't search", err.Error())
+			return
+		}
+	}
+	view := newPackagesView(results, filter, span)
+	if s.indexer != nil {
+		view.Crawled = s.indexer.Crawled()
+	}
 	s.render(w, r, http.StatusOK, "index", view)
 }
 
-// repository shows the packages page filtered to a repository.
-func (s *Server) repository(w http.ResponseWriter, r *http.Request) {
-	repository := r.PathValue("repository")
-	if !slices.Contains(s.repositories, repository) {
-		s.renderError(w, r, http.StatusNotFound, "Not found", repository+" isn't a repository this server serves.")
-		return
+// newPackagesView shows results, one page of a search, on the search
+// page.
+func newPackagesView(results *index.Results, filter packagesFilter, span pageSpan) *packagesView {
+	reset := "/"
+	if filter.Scope != "" {
+		reset = scopeURL(filter.Scope)
 	}
-	http.Redirect(w, r, repositoryURL(repository), http.StatusFound)
-}
-
-// repositoryURL is the packages page filtered to repository.
-func repositoryURL(repository string) string {
-	query := url.Values{}
-	query.Set("repository", repository)
-	return "/?" + query.Encode()
-}
-
-// packageRows lists every served repository's tags, at once, newest
-// package first, with the repositories it couldn't list.
-func (s *Server) packageRows(ctx context.Context) ([]packageRow, []unreadable) {
-	listed := make([][]catalog.Tag, len(s.repositories))
-	errs := make([]error, len(s.repositories))
-	var group sync.WaitGroup
-	for index, repository := range s.repositories {
-		group.Go(func() {
-			listed[index], errs[index] = s.catalog.Tags(ctx, repository)
-		})
-	}
-	group.Wait()
-
-	var rows []packageRow
-	var failed []unreadable
-	for index, repository := range s.repositories {
-		if errs[index] != nil {
-			s.logger.Error("list tags", "repository", repository, "error", errs[index])
-			entry := unreadable{
-				Repository: repository,
-				Err:        errs[index],
-			}
-			failed = append(failed, entry)
-			continue
-		}
-		for _, tag := range listed[index] {
-			rows = append(rows, s.packageRow(repository, tag))
-		}
-	}
-	slices.SortStableFunc(rows, func(a, b packageRow) int {
-		return cmp.Or(
-			b.Created.Compare(a.Created),
-			cmp.Compare(a.Repository, b.Repository),
-			cmp.Compare(a.Name, b.Name),
-		)
-	})
-	return rows, failed
-}
-
-// packageRow is tag, in repository, with its package's posture and
-// signatures if they've been judged.
-func (s *Server) packageRow(repository string, tag catalog.Tag) packageRow {
-	row := packageRow{
-		Repository: repository,
-		Tag:        tag,
-	}
-	pkg, ok := s.cachedPackage(repository, tag)
-	if !ok {
-		return row
-	}
-	if judged, ok := s.postures.Cached(pkg); ok {
-		row.Status = judged.Status.String()
-		row.Class = statusClass(judged.Status)
-	}
-	if verified, ok := s.signatures.Cached(pkg); ok {
-		row.Signatures = verified.Status.String()
-		row.SignaturesClass = signaturesClass(verified.Status)
-	}
-	return row
-}
-
-// cachedPackage returns the package tag names, if it's been read. The
-// packages page shows the posture and signatures only of these: judging
-// every package it lists, each a scan to read and signatures to verify,
-// would make it slow.
-func (s *Server) cachedPackage(repository string, tag catalog.Tag) (*catalog.Package, bool) {
-	if tag.Err != nil || tag.Digest == "" {
-		return nil, false
-	}
-	return s.catalog.CachedPackage(repository, tag.Digest)
-}
-
-// newPackagesView lists the rows that pass filter, a page at a time,
-// offering every served repository to filter by.
-func newPackagesView(rows []packageRow, repositories []string, filter packagesFilter) *packagesView {
 	view := &packagesView{
 		Filter:   filter,
-		Facets:   packageFacets(rows, repositories, filter),
-		Total:    len(rows),
-		ResetURL: "/",
+		Facets:   packageFacets(results, filter),
+		Total:    results.Total,
+		Matched:  results.Matched,
+		First:    span.First,
+		Last:     span.Last,
+		ResetURL: reset,
 	}
-	var matched []packageRow
-	for _, row := range rows {
-		if filter.matches(row) {
-			matched = append(matched, row)
+	for _, result := range results.Results {
+		row := packageRow{
+			Result:          result,
+			SecurityClass:   labelClass(result.Security),
+			SignaturesClass: labelClass(result.Signatures),
 		}
+		view.Rows = append(view.Rows, row)
 	}
-	view.Matched = len(matched)
-	span := paginate(len(matched), filter.Page, packagesPageSize)
-	view.First = span.First
-	view.Last = span.Last
-	view.Rows = matched[span.Start:span.End]
 	if span.Page > 1 {
 		view.PreviousURL = "/?" + filter.encode(span.Page-1)
 	}
@@ -283,25 +183,15 @@ func newPackagesView(rows []packageRow, repositories []string, filter packagesFi
 	return view
 }
 
-// packageFacets offers each field the packages page filters by, with how
-// many of rows have each value, marking the filter's choices selected.
-// It offers every one of repositories, even those with no packages.
-func packageFacets(rows []packageRow, repositories []string, filter packagesFilter) []facet {
-	repositoryCounts := map[string]int{}
-	for _, repository := range repositories {
-		repositoryCounts[repository] = 0
-	}
-	securityCounts := map[string]int{}
-	signatureCounts := map[string]int{}
-	for _, row := range rows {
-		repositoryCounts[row.Repository]++
-		securityCounts[row.Security()]++
-		signatureCounts[row.SignedBy()]++
-	}
+// packageFacets offers each field the search page filters by, with how
+// many packages matching the search have each value, marking the filter's
+// choices selected.
+func packageFacets(results *index.Results, filter packagesFilter) []facet {
 	all := []facet{
-		{Name: "repository", Legend: "Repository", Options: countedOptions(repositoryCounts, nil, filter.Repositories)},
-		{Name: "security", Legend: "Security", Options: labeledOptions(securityCounts, filter.Security)},
-		{Name: "signatures", Legend: "Signatures", Options: labeledOptions(signatureCounts, filter.Signatures)},
+		{Name: "repository", Legend: "Repository", Options: countOptions(results.Repositories, false, filter.Repositories)},
+		{Name: "security", Legend: "Security", Options: countOptions(results.Security, true, filter.Security)},
+		{Name: "signatures", Legend: "Signatures", Options: countOptions(results.Signatures, true, filter.Signatures)},
+		{Name: "type", Legend: "Component type", Options: countOptions(results.Types, false, filter.Types)},
 	}
 	var offered []facet
 	for _, field := range all {
@@ -314,38 +204,72 @@ func packageFacets(rows []packageRow, repositories []string, filter packagesFilt
 	return offered
 }
 
-// labeledOptions offers each of counts' labels, as optionValue, most
-// packages first, with notChecked last.
-func labeledOptions(counts map[string]int, selected []string) []option {
+// countOptions offers each of counts' values, most packages first, marking
+// those in selected. Statuses are offered by their index.Key, with
+// index.NotChecked last.
+func countOptions(counts []index.Count, statuses bool, selected []string) []option {
 	options := make([]option, 0, len(counts))
-	for label, count := range counts {
-		value := optionValue(label)
+	for _, counted := range counts {
+		value := counted.Value
+		if statuses {
+			value = index.Key(counted.Value)
+		}
 		entry := option{
 			Value:    value,
-			Label:    label,
-			Count:    count,
+			Label:    counted.Value,
+			Count:    counted.Count,
 			Selected: slices.Contains(selected, value),
 		}
 		options = append(options, entry)
 	}
-	slices.SortFunc(options, func(a, b option) int {
-		aUnchecked := a.Label == notChecked
-		bUnchecked := b.Label == notChecked
-		if aUnchecked != bUnchecked {
-			if aUnchecked {
-				return 1
-			}
-			return -1
-		}
-		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Label, b.Label))
-	})
+	if statuses {
+		slices.SortStableFunc(options, func(a, b option) int {
+			return cmp.Compare(boolRank(a.Label == index.NotChecked), boolRank(b.Label == index.NotChecked))
+		})
+	}
 	return options
 }
 
-// optionValue is a status's label as a query value, such as "no-reports"
-// for "No reports".
-func optionValue(label string) string {
-	return strings.ReplaceAll(strings.ToLower(label), " ", "-")
+func boolRank(value bool) int {
+	if value {
+		return 1
+	}
+	return 0
+}
+
+// labelClass is a status's badge class, by its label.
+func labelClass(label string) string {
+	if label == posture.Pass.String() || label == signers.Verified.String() {
+		return "pass"
+	}
+	if label == posture.Fail.String() || label == signers.NotVerified.String() {
+		return "fail"
+	}
+	return "none"
+}
+
+// repository shows the search page filtered to a repository.
+func (s *Server) repository(w http.ResponseWriter, r *http.Request) {
+	repository := r.PathValue("repository")
+	if !s.serves(repository) {
+		s.renderError(w, r, http.StatusNotFound, "Not found", repository+" isn't a repository this server serves.")
+		return
+	}
+	http.Redirect(w, r, repositoryURL(repository), http.StatusFound)
+}
+
+// repositoryURL is the search page filtered to repository.
+func repositoryURL(repository string) string {
+	query := url.Values{}
+	query.Set("repository", repository)
+	return "/?" + query.Encode()
+}
+
+// scopeURL is the search page within scope.
+func scopeURL(scope string) string {
+	query := url.Values{}
+	query.Set("scope", scope)
+	return "/?" + query.Encode()
 }
 
 // pageSpan is the part of a list one page of it shows: items Start to

@@ -14,6 +14,7 @@ import (
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
+	"oras.land/oras-go/v2"
 	"oras.land/oras-go/v2/content/oci"
 
 	"github.com/platform-tooling/bomify/internal/build"
@@ -53,23 +54,40 @@ func NewStore(t testing.TB) *oci.Store {
 	return store
 }
 
-// Registry serves a store as a registry serves Repository: it resolves
-// "<Repository>:<tag>" and "<Repository>@<digest>" as well as a bare tag
-// or digest, which is all the store itself resolves.
+// Registry serves a store as a registry serves a repository: it resolves
+// "<repository>:<tag>" and "<repository>@<digest>", for any repository,
+// as well as a bare tag or digest, which is all the store itself
+// resolves.
 type Registry struct {
 	*oci.Store
 }
 
-// Resolve resolves reference, with or without Repository's name before
+// Resolve resolves reference, with or without a repository's name before
 // it.
 func (r Registry) Resolve(ctx context.Context, reference string) (ocispec.Descriptor, error) {
-	if rest, ok := strings.CutPrefix(reference, Repository+":"); ok {
-		reference = rest
+	if index := strings.LastIndex(reference, "@"); index >= 0 {
+		return r.Store.Resolve(ctx, reference[index+1:])
 	}
-	if rest, ok := strings.CutPrefix(reference, Repository+"@"); ok {
-		reference = rest
+	if index := strings.LastIndex(reference, "/"); index >= 0 {
+		_, tag, _ := strings.Cut(reference[index+1:], ":")
+		reference = tag
 	}
 	return r.Store.Resolve(ctx, reference)
+}
+
+// PushImage pushes an empty image, not a bomify package, tagged tag.
+func PushImage(t testing.TB, store *oci.Store, tag string) ocispec.Descriptor {
+	t.Helper()
+	ctx := context.Background()
+	opts := oras.PackManifestOptions{}
+	desc, err := oras.PackManifest(ctx, store, oras.PackManifestVersion1_1, "application/vnd.example.image", opts)
+	if err != nil {
+		t.Fatalf("pack an image: %v", err)
+	}
+	if err := store.Tag(ctx, desc, tag); err != nil {
+		t.Fatalf("tag the image: %v", err)
+	}
+	return desc
 }
 
 // Generic returns a generic component, as a package of plain files has.

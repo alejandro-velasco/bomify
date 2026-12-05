@@ -47,7 +47,7 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusBadRequest, "Not a package reference", err.Error())
 		return
 	}
-	if !slices.Contains(s.repositories, repository) {
+	if !s.serves(repository) {
 		s.renderError(w, r, http.StatusNotFound, "Not found", repository+" isn't a repository this server serves.")
 		return
 	}

@@ -3,6 +3,8 @@ package cmd
 import (
 	"context"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -26,35 +28,57 @@ func TestServeIsMarkedExperimental(t *testing.T) {
 func TestServeFlags(t *testing.T) {
 	serve := serveCmd()
 
-	for _, name := range []string{"listen", "repository", "tag-ttl", "cache-dir", "cache-size"} {
+	for _, name := range []string{"listen", "registry", "tag-ttl", "crawl-interval", "hook-token-file", "cache-dir", "cache-size"} {
 		if serve.Flags().Lookup(name) == nil {
 			t.Errorf("bomify serve: missing --%s", name)
 		}
 	}
-	required := serve.Flags().Lookup("repository").Annotations[cobra.BashCompOneRequiredFlag]
+	required := serve.Flags().Lookup("registry").Annotations[cobra.BashCompOneRequiredFlag]
 	if len(required) == 0 {
-		t.Error("--repository should be required")
+		t.Error("--registry should be required")
 	}
 }
 
-func TestCheckRepositories(t *testing.T) {
+func TestParseScopes(t *testing.T) {
 	for _, test := range []struct {
-		repositories []string
-		wantErr      string
+		registries []string
+		wantErr    string
 	}{
-		{[]string{"registry.example.com/team/app"}, ""},
-		{[]string{"registry.example.com/team/app", "localhost/example"}, ""},
-		{[]string{"registry.example.com/team/app:1.0"}, "without a tag or digest"},
-		{[]string{"registry.example.com/team/app@sha256:" + strings.Repeat("a", 64)}, "without a tag or digest"},
-		{[]string{"not a repository"}, "not a repository"},
+		{[]string{"registry.example.com"}, ""},
+		{[]string{"registry.example.com/team", "localhost:5000"}, ""},
+		{[]string{"registry.example.com/team/app:1.0"}, "names a tag or digest"},
+		{[]string{"registry.example.com/team/app@sha256:" + strings.Repeat("a", 64)}, "names a tag or digest"},
+		{[]string{"not a registry"}, "isn't a registry"},
 	} {
-		err := checkRepositories(test.repositories)
+		_, err := parseScopes(test.registries)
 		if test.wantErr == "" && err != nil {
-			t.Errorf("checkRepositories(%q) error = %v, want nil", test.repositories, err)
+			t.Errorf("parseScopes(%q) error = %v, want nil", test.registries, err)
 		}
 		if test.wantErr != "" && (err == nil || !strings.Contains(err.Error(), test.wantErr)) {
-			t.Errorf("checkRepositories(%q) error = %v, want one containing %q", test.repositories, err, test.wantErr)
+			t.Errorf("parseScopes(%q) error = %v, want one containing %q", test.registries, err, test.wantErr)
 		}
+	}
+}
+
+func TestReadHookToken(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "token")
+	if err := os.WriteFile(path, []byte("s3cret\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	empty := filepath.Join(dir, "empty")
+	if err := os.WriteFile(empty, []byte("\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if token, err := readHookToken(path); token != "s3cret" || err != nil {
+		t.Errorf("readHookToken() = %q, %v, want the token, trimmed", token, err)
+	}
+	if token, err := readHookToken(""); token != "" || err != nil {
+		t.Errorf("readHookToken(\"\") = %q, %v, want none", token, err)
+	}
+	if _, err := readHookToken(empty); err == nil {
+		t.Error("readHookToken() of an empty file succeeded")
 	}
 }
 
@@ -64,11 +88,11 @@ func TestServeStopsWhenItsContextEnds(t *testing.T) {
 	serve := serveCmd()
 	serve.SetContext(logging.WithContext(ctx, logger))
 	opts := &serveOptions{
-		listen:       "127.0.0.1:0",
-		repositories: []string{"registry.example.com/team/app"},
-		tagTTL:       time.Minute,
-		cacheDir:     t.TempDir(),
-		cacheSize:    "1GiB",
+		listen:     "127.0.0.1:0",
+		registries: []string{"registry.example.com/team"},
+		tagTTL:     time.Minute,
+		cacheDir:   t.TempDir(),
+		cacheSize:  "1GiB",
 	}
 
 	done := make(chan error, 1)
@@ -87,22 +111,22 @@ func TestServeStopsWhenItsContextEnds(t *testing.T) {
 	}
 }
 
-func TestServeRefusesATaggedRepositoryBeforeListening(t *testing.T) {
+func TestServeRefusesATaggedRegistryBeforeListening(t *testing.T) {
 	serve := serveCmd()
 	logger := logging.NewFile(io.Discard, false, false)
 	serve.SetContext(logging.WithContext(context.Background(), logger))
 	opts := &serveOptions{
-		// An address that can't be listened on: the repository check
-		// must fail first.
-		listen:       "256.0.0.1:0",
-		repositories: []string{"registry.example.com/team/app:1.0"},
-		tagTTL:       time.Minute,
+		// An address that can't be listened on: the registry check must
+		// fail first.
+		listen:     "256.0.0.1:0",
+		registries: []string{"registry.example.com/team/app:1.0"},
+		tagTTL:     time.Minute,
 	}
 
 	err := runServe(serve, opts)
 
-	if err == nil || !strings.Contains(err.Error(), "without a tag or digest") {
-		t.Errorf("runServe() error = %v, want the repository check's", err)
+	if err == nil || !strings.Contains(err.Error(), "names a tag or digest") {
+		t.Errorf("runServe() error = %v, want the registry check's", err)
 	}
 }
 

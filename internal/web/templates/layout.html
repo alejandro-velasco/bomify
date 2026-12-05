@@ -20,10 +20,10 @@
     <svg class="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="m8.88.22 5.75 3.32c.55.32.87.9.87 1.52v6.88c0 .63-.33 1.2-.87 1.52l-5.75 3.32a1.75 1.75 0 0 1-1.76 0l-5.75-3.32A1.75 1.75 0 0 1 .5 11.94V5.06c0-.63.33-1.2.87-1.52L7.12.22a1.75 1.75 0 0 1 1.76 0ZM7.87 1.52 2.53 4.6 8 7.76l5.47-3.16-5.34-3.08a.25.25 0 0 0-.26 0ZM2 11.94c0 .09.05.17.13.22L7.25 15.1V9.06L2 6.03v5.91Zm6.75 3.16 5.12-2.94a.25.25 0 0 0 .13-.22V6.03L8.75 9.06v6.04Z"/></svg>
     Packages
   </a>
-  {{if .Repositories}}
-  <h2 class="sidebar-heading">Repositories</h2>
+  {{if .Scopes}}
+  <h2 class="sidebar-heading">Registries</h2>
   <ul>
-    {{range .Repositories}}<li><a class="item{{if .Active}} active{{end}}" href="{{.URL}}" title="{{.Repository}}"{{if .Active}} aria-current="page"{{end}}><span class="name">{{.Name}}</span>{{if .Parent}}<span class="parent">{{.Parent}}</span>{{end}}</a></li>
+    {{range .Scopes}}<li><a class="item{{if .Active}} active{{end}}" href="{{.URL}}" title="{{.Scope}}"{{if .Active}} aria-current="page"{{end}}><span class="name">{{.Name}}</span>{{if .Parent}}<span class="parent">{{.Parent}}</span>{{end}}</a></li>
     {{end}}
   </ul>
   {{end}}

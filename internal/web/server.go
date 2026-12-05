@@ -12,7 +12,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
@@ -20,8 +19,11 @@ import (
 
 	"github.com/platform-tooling/bomify/internal/web/catalog"
 	"github.com/platform-tooling/bomify/internal/web/download"
+	"github.com/platform-tooling/bomify/internal/web/index"
+	"github.com/platform-tooling/bomify/internal/web/indexer"
 	"github.com/platform-tooling/bomify/internal/web/posture"
 	"github.com/platform-tooling/bomify/internal/web/signers"
+	"github.com/platform-tooling/bomify/internal/web/stamp"
 )
 
 //go:embed templates static
@@ -35,30 +37,42 @@ var pageNames = []string{"index", "package", "findings", "error"}
 // whole digest being its title.
 const shortDigestLength = 12
 
-// Server serves the web UI for the repositories it was given, and only
+// Server serves the web UI for the repositories in its scopes, and only
 // those.
 type Server struct {
-	catalog      *catalog.Catalog
-	postures     *posture.Evaluator
-	signatures   *signers.Evaluator
-	downloads    *download.Downloader
-	repositories []string
-	pages        map[string]*template.Template
-	logger       *slog.Logger
+	catalog    *catalog.Catalog
+	packages   *index.Store
+	indexer    *indexer.Indexer
+	scopes     []indexer.Scope
+	postures   *posture.Evaluator
+	signatures *signers.Evaluator
+	downloads  *download.Downloader
+	dataDir    string
+	hookToken  string
+	pages      map[string]*template.Template
+	logger     *slog.Logger
 }
 
 // Options are what a Server is made of.
 type Options struct {
-	// Catalog reads the repositories, and Repositories are the only ones
-	// the server serves.
-	Catalog      *catalog.Catalog
-	Repositories []string
+	// Catalog reads the repositories, and Scopes are the only ones the
+	// server serves.
+	Catalog *catalog.Catalog
+	Scopes  []indexer.Scope
+	// Index is what the search page searches, kept by Indexer.
+	Index   *index.Store
+	Indexer *indexer.Indexer
 	// Postures judges packages' security postures, Signatures verifies
-	// their signatures, and Downloads prepares their downloads.
+	// their signatures, and Downloads prepares their downloads, all with
+	// DataDir's rules.
 	Postures   *posture.Evaluator
 	Signatures *signers.Evaluator
 	Downloads  *download.Downloader
-	Logger     *slog.Logger
+	DataDir    string
+	// HookToken is the bearer token a registry's notifications must send;
+	// with none, the server takes no notifications.
+	HookToken string
+	Logger    *slog.Logger
 }
 
 // New returns a Server made of opts.
@@ -73,13 +87,17 @@ func New(opts Options) (*Server, error) {
 		pages[name] = page
 	}
 	server := &Server{
-		catalog:      opts.Catalog,
-		postures:     opts.Postures,
-		signatures:   opts.Signatures,
-		downloads:    opts.Downloads,
-		repositories: opts.Repositories,
-		pages:        pages,
-		logger:       opts.Logger,
+		catalog:    opts.Catalog,
+		packages:   opts.Index,
+		indexer:    opts.Indexer,
+		scopes:     opts.Scopes,
+		postures:   opts.Postures,
+		signatures: opts.Signatures,
+		downloads:  opts.Downloads,
+		dataDir:    opts.DataDir,
+		hookToken:  opts.HookToken,
+		pages:      pages,
+		logger:     opts.Logger,
 	}
 	return server, nil
 }
@@ -87,12 +105,15 @@ func New(opts Options) (*Server, error) {
 // Handler returns the server's routes.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", s.index)
+	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /r/{repository...}", s.repository)
 	mux.HandleFunc("GET /p/{ref...}", s.packagePage)
 	mux.HandleFunc("GET /download/{ref...}", s.download)
 	mux.HandleFunc("GET /findings/{ref...}", s.findings)
 	mux.HandleFunc("GET /healthz", healthz)
+	if s.hookToken != "" && s.indexer != nil {
+		mux.HandleFunc("POST /hooks/distribution", s.distributionHook)
+	}
 	static, err := fs.Sub(assets, "static")
 	if err != nil {
 		// static is embedded, so it's always there.
@@ -133,6 +154,9 @@ func (s *Server) signaturesOf(ctx context.Context, pkg *catalog.Package) (*signa
 		s.logger.Error("verify signatures", "ref", pkg.Ref(), "error", err)
 		return nil, err.Error()
 	}
+	if err := s.packages.SetSignatures(ctx, pkg.Repository, pkg.Digest, verified.Status.String(), s.rulesStamp()); err != nil {
+		s.logger.Warn("record signatures in the index", "ref", pkg.Ref(), "error", err)
+	}
 	view := newSignaturesView(verified)
 	return view, ""
 }
@@ -149,8 +173,37 @@ func (s *Server) postureOf(ctx context.Context, pkg *catalog.Package) (*postureV
 		s.logger.Error("judge security posture", "ref", pkg.Ref(), "error", err)
 		return nil, err.Error()
 	}
+	s.recordSecurity(ctx, pkg, judged)
 	view := newPostureView(judged, pkg)
 	return view, ""
+}
+
+// serves reports whether repository is in one of the server's scopes.
+func (s *Server) serves(repository string) bool {
+	return indexer.Covers(s.scopes, repository)
+}
+
+// scopeNames are the server's scopes, as --registry names them.
+func (s *Server) scopeNames() []string {
+	names := make([]string, 0, len(s.scopes))
+	for _, scope := range s.scopes {
+		names = append(names, scope.String())
+	}
+	return names
+}
+
+// rulesStamp stamps the data directory's rules, so a status the index
+// recorded under other rules counts as not checked.
+func (s *Server) rulesStamp() string {
+	return stamp.Rules(s.dataDir)
+}
+
+// recordSecurity records how pkg was judged in the index, so the search
+// page can show and filter by it.
+func (s *Server) recordSecurity(ctx context.Context, pkg *catalog.Package, judged *posture.Posture) {
+	if err := s.packages.SetSecurity(ctx, pkg.Repository, pkg.Digest, judged.Status.String(), s.rulesStamp()); err != nil {
+		s.logger.Warn("record security in the index", "ref", pkg.Ref(), "error", err)
+	}
 }
 
 // componentRow is a component, as the package page lists it.
@@ -171,7 +224,7 @@ func (s *Server) packagePage(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusBadRequest, "Not a package reference", err.Error())
 		return
 	}
-	if !slices.Contains(s.repositories, repository) {
+	if !s.serves(repository) {
 		s.renderError(w, r, http.StatusNotFound, "Not found", repository+" isn't a repository this server serves.")
 		return
 	}

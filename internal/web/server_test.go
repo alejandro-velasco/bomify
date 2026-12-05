@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -24,10 +26,20 @@ import (
 	"github.com/platform-tooling/bomify/internal/signature"
 	"github.com/platform-tooling/bomify/internal/web/catalog"
 	"github.com/platform-tooling/bomify/internal/web/download"
+	"github.com/platform-tooling/bomify/internal/web/index"
+	"github.com/platform-tooling/bomify/internal/web/indexer"
 	"github.com/platform-tooling/bomify/internal/web/posture"
 	"github.com/platform-tooling/bomify/internal/web/signers"
 	"github.com/platform-tooling/bomify/internal/web/webtest"
 )
+
+// testScopes are what test servers serve: webtest.Repository's team.
+var testScopes = []indexer.Scope{
+	{Registry: "registry.example.com", Prefix: "team"},
+}
+
+// testHookToken is the token test servers take notifications with.
+const testHookToken = "hook-token"
 
 // newTestServer serves webtest.Repository, holding one package tagged
 // 1.0, and returns it with that package's digest.
@@ -56,13 +68,34 @@ func startServer(t *testing.T, open catalog.Opener, dataDir string) *httptest.Se
 	if err != nil {
 		t.Fatalf("download.New() error = %v", err)
 	}
+	store, err := index.Open(filepath.Join(t.TempDir(), "index.db"))
+	if err != nil {
+		t.Fatalf("index.Open() error = %v", err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	indexerOpts := indexer.Options{
+		Store:   store,
+		Catalog: cat,
+		Scopes:  testScopes,
+		Logger:  logger,
+	}
+	crawler := indexer.New(indexerOpts)
+	// Index the repository now, as a crawl would, so the search page
+	// finds its packages; one that can't be read is left unindexed.
+	if err := crawler.Index(context.Background(), webtest.Repository); err != nil {
+		t.Logf("index %s: %v", webtest.Repository, err)
+	}
 	opts := Options{
-		Catalog:      cat,
-		Repositories: []string{webtest.Repository},
-		Postures:     posture.New(dataDir, time.Minute, logger),
-		Signatures:   signers.New(dataDir, time.Minute, logger),
-		Downloads:    downloads,
-		Logger:       logger,
+		Catalog:    cat,
+		Scopes:     testScopes,
+		Index:      store,
+		Indexer:    crawler,
+		Postures:   posture.New(dataDir, time.Minute, logger),
+		Signatures: signers.New(dataDir, time.Minute, logger),
+		Downloads:  downloads,
+		DataDir:    dataDir,
+		HookToken:  testHookToken,
+		Logger:     logger,
 	}
 	server, err := New(opts)
 	if err != nil {
@@ -105,15 +138,17 @@ func TestRoutes(t *testing.T) {
 		wantContent []string
 	}{
 		{
-			path:        "/",
-			wantStatus:  http.StatusOK,
-			wantType:    "text/html",
+			path:       "/",
+			wantStatus: http.StatusOK,
+			wantType:   "text/html",
 			wantContent: []string{
 				"Experimental",
 				`<a class="quiet" href="/?repository=registry.example.com%2Fteam%2Fapp">registry.example.com/team/app</a>`,
-				`<a href="/p/registry.example.com/team/app@sha256:` + digest + `">1.0</a>`,
-				digest[:shortDigestLength],
+				`<a href="/p/registry.example.com/team/app@sha256:` + digest + `" title="sha256:` + digest + `">app</a> <span class="version">1.0</span>`,
+				"<td>1.0</td>",
 				"2026-03-04 05:06 UTC",
+				`<input type="search" name="q" value=""`,
+				`<input type="checkbox" name="type" value="generic"> <span>generic</span> <span class="muted">1</span>`,
 				`<input type="checkbox" name="repository" value="registry.example.com/team/app"> <span>registry.example.com/team/app</span> <span class="muted">1</span>`,
 			},
 		},
@@ -266,12 +301,18 @@ func TestPackagesPageFilters(t *testing.T) {
 		{name: "by any of several securities", query: "security=fail&security=pass", want: true},
 		{name: "by security it lacks", query: "security=pass", want: false},
 		{name: "by signatures", query: "signatures=unsigned", want: true},
+		{name: "by component type", query: "type=generic", want: true},
+		{name: "by a component type it lacks", query: "type=oci", want: false},
+		{name: "within its scope", query: "scope=registry.example.com%2Fteam", want: true},
 		{name: "by search of tags", query: "q=1.0", want: true},
+		{name: "by search of a component's name", query: "q=cl", want: true},
+		{name: "by search of a purl", query: "q=" + url.QueryEscape("pkg:generic/tool"), want: true},
+		{name: "by search of every word", query: "q=app+nope", want: false},
 		{name: "by search matching nothing", query: "q=nope", want: false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			_, _, body := get(t, server, "/?"+test.query)
-			listed := strings.Contains(body, `<a href="/p/`+pinned+`">1.0</a>`)
+			listed := strings.Contains(body, `<a href="/p/`+pinned+`" title=`)
 			if listed != test.want {
 				t.Errorf("listed = %t, want %t:\n%s", listed, test.want, body)
 			}
@@ -290,11 +331,79 @@ func TestPackagesPageFilters(t *testing.T) {
 	}
 }
 
+func TestASearchWithinAScopeItDoesntServeIsNotFound(t *testing.T) {
+	server, _ := newTestServer(t)
+
+	status, _, _ := get(t, server, "/?scope=registry.example.com%2Fother")
+
+	if status != http.StatusNotFound {
+		t.Errorf("status = %d, want %d", status, http.StatusNotFound)
+	}
+}
+
+func TestDistributionNotificationsIndexWhatChanged(t *testing.T) {
+	server, _ := newTestServer(t)
+	events := `{"events": [
+		{"action": "push", "target": {"mediaType": "application/vnd.oci.image.index.v1+json", "repository": "team/app", "tag": "2.0"}},
+		{"action": "push", "target": {"mediaType": "application/octet-stream", "repository": "team/blobs"}},
+		{"action": "push", "target": {"mediaType": "application/vnd.oci.image.manifest.v1+json", "repository": "other/app"}}
+	]}`
+
+	for _, test := range []struct {
+		name       string
+		token      string
+		wantStatus int
+	}{
+		{name: "with the token", token: testHookToken, wantStatus: http.StatusNoContent},
+		{name: "with another token", token: "guess", wantStatus: http.StatusUnauthorized},
+		{name: "with none", wantStatus: http.StatusUnauthorized},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			request, err := http.NewRequest(http.MethodPost, server.URL+"/hooks/distribution", strings.NewReader(events))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if test.token != "" {
+				request.Header.Set("Authorization", "Bearer "+test.token)
+			}
+			response, err := http.DefaultClient.Do(request)
+			if err != nil {
+				t.Fatalf("POST: %v", err)
+			}
+			_ = response.Body.Close()
+			if response.StatusCode != test.wantStatus {
+				t.Errorf("status = %d, want %d", response.StatusCode, test.wantStatus)
+			}
+		})
+	}
+}
+
+func TestDistributionEventsThatChangeTags(t *testing.T) {
+	for _, test := range []struct {
+		event string
+		want  bool
+	}{
+		{`{"action": "push", "target": {"mediaType": "application/vnd.oci.image.index.v1+json"}}`, true},
+		{`{"action": "push", "target": {"mediaType": "application/octet-stream", "tag": "1.0"}}`, true},
+		{`{"action": "push", "target": {"mediaType": "application/vnd.oci.image.layer.v1.tar+gzip"}}`, false},
+		{`{"action": "delete", "target": {"repository": "team/app"}}`, true},
+		{`{"action": "pull", "target": {"mediaType": "application/vnd.oci.image.index.v1+json"}}`, false},
+	} {
+		var event distributionEvent
+		if err := json.Unmarshal([]byte(test.event), &event); err != nil {
+			t.Fatal(err)
+		}
+		if got := event.changes(); got != test.want {
+			t.Errorf("%s changes = %t, want %t", test.event, got, test.want)
+		}
+	}
+}
+
 func TestRepositoryThatCannotBeReadIsABadGateway(t *testing.T) {
 	open := func(string) (catalog.Repository, error) { return nil, errors.New("registry unreachable") }
 	server := startServer(t, open, t.TempDir())
 
-	status, _, body := get(t, server, "/")
+	status, _, body := get(t, server, "/p/"+webtest.Repository+":1.0")
 
 	if status != http.StatusBadGateway {
 		t.Errorf("status = %d, want %d", status, http.StatusBadGateway)

@@ -1,35 +1,38 @@
-{{define "title"}}Packages{{end}}
+{{define "title"}}{{if .Filter.Query}}{{.Filter.Query}} · {{end}}Packages{{end}}
 
 {{define "content"}}
 <h1>Packages</h1>
-{{range .Unreadable}}<p class="error">Couldn't read {{.Repository}}: {{.Err}}</p>
-{{end}}
-<form class="filters" method="get" action="{{.ResetURL}}">
+<form class="search" method="get" action="/" role="search">
+  {{if .Filter.Scope}}<input type="hidden" name="scope" value="{{.Filter.Scope}}">{{end}}
+  <input type="search" name="q" value="{{.Filter.Query}}" placeholder="Search by package, component, purl, repository, or tag" aria-label="Search packages" autofocus>
+  <button type="submit">Search</button>
+</form>
+
+<form class="filters" method="get" action="/">
+  {{if .Filter.Scope}}<input type="hidden" name="scope" value="{{.Filter.Scope}}">{{end}}
+  {{if .Filter.Query}}<input type="hidden" name="q" value="{{.Filter.Query}}">{{end}}
   {{range .Facets}}{{template "dropdown" .}}{{end}}
-  <label>Search
-    <input type="search" name="q" value="{{.Filter.Query}}" placeholder="Repository or tag">
-  </label>
   <div class="actions">
     <button type="submit">Filter</button>
     <a href="{{.ResetURL}}">Reset</a>
   </div>
 </form>
 
-<p class="muted">{{if .Matched}}Showing {{count .First}}–{{count .Last}} of {{plural .Matched "package" "packages"}}{{if ne .Matched .Total}}, filtered from {{count .Total}}{{end}}.{{else}}No packages{{if .Total}} match the filter, of {{count .Total}}{{end}}.{{end}} Security and signatures show once a package has been opened.</p>
+<p class="muted">{{if .Matched}}Showing {{count .First}}–{{count .Last}} of {{plural .Matched "package" "packages"}}{{if ne .Matched .Total}}, of {{count .Total}}{{end}}.{{else if .Total}}No packages match, of {{count .Total}}.{{else if .Crawled.IsZero}}Indexing the registry: packages show here as they're found.{{else}}No packages found.{{end}}{{if not .Crawled.IsZero}} Index updated {{created .Crawled}}.{{end}}</p>
 
 {{if .Rows}}
 <table class="packages">
   <thead>
-    <tr><th scope="col">Repository</th><th scope="col">Tag</th><th scope="col">Digest</th><th scope="col">Created</th><th scope="col">Security</th><th scope="col">Signatures</th></tr>
+    <tr><th scope="col">Package</th><th scope="col">Repository</th><th scope="col">Tag</th><th scope="col">Created</th><th scope="col">Security</th><th scope="col">Signatures</th></tr>
   </thead>
   <tbody>
 {{range .Rows}}    <tr>
+      <td><a href="/p/{{.Repository}}@{{.Digest}}" title="{{.Digest}}">{{if .Name}}{{.Name}}{{else}}<code>{{shortDigest .Digest}}</code>{{end}}</a>{{if .Version}} <span class="version">{{.Version}}</span>{{end}}</td>
       <td><a class="quiet" href="{{repositoryURL .Repository}}">{{.Repository}}</a></td>
-      <td>{{if or .Err (not .Digest)}}{{.Name}}{{else}}<a href="/p/{{.Repository}}@{{.Digest}}">{{.Name}}</a>{{end}}</td>
-      <td><code title="{{.Digest}}">{{shortDigest .Digest}}</code></td>
-      <td>{{if .Err}}<span class="error">{{.Err}}</span>{{else}}{{created .Created}}{{end}}</td>
-      <td>{{if .Status}}<span class="badge status {{.Class}}">{{.Status}}</span>{{else}}<span class="muted" title="Open the package to judge it">-</span>{{end}}</td>
-      <td>{{if .Signatures}}<span class="badge status {{.SignaturesClass}}">{{.Signatures}}</span>{{else}}<span class="muted" title="Open the package to verify it">-</span>{{end}}</td>
+      <td>{{.Tag}}</td>
+      <td>{{created .Created}}</td>
+      <td><span class="badge status {{.SecurityClass}}"{{if eq .SecurityClass "none"}} title="Open the package to judge it"{{end}}>{{.Security}}</span></td>
+      <td><span class="badge status {{.SignaturesClass}}"{{if eq .SignaturesClass "none"}} title="Open the package to verify it"{{end}}>{{.Signatures}}</span></td>
     </tr>
 {{end}}  </tbody>
 </table>

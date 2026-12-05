@@ -15,13 +15,14 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
-	"oras.land/oras-go/v2/registry"
 
 	"github.com/platform-tooling/bomify/internal/logging"
 	"github.com/platform-tooling/bomify/internal/oci/repository"
 	"github.com/platform-tooling/bomify/internal/web"
 	"github.com/platform-tooling/bomify/internal/web/catalog"
 	"github.com/platform-tooling/bomify/internal/web/download"
+	"github.com/platform-tooling/bomify/internal/web/index"
+	"github.com/platform-tooling/bomify/internal/web/indexer"
 	"github.com/platform-tooling/bomify/internal/web/posture"
 	"github.com/platform-tooling/bomify/internal/web/signers"
 )
@@ -31,10 +32,21 @@ const serveShort = "Serve a web UI for browsing packages (experimental)"
 const serveLong = `Experimental: serve's flags, pages, and behavior may change in any
 release, without a major version.
 
-Serve runs a read-only web server for browsing the packages in the
-repositories --repository names, and only those: it lists their
-packages, by tag, newest first, to filter by repository, security, and
-signatures, and shows each package's
+Serve runs a read-only web server for searching and browsing the bomify
+packages in the registries --registry names, and only those: a registry,
+or a repository path in one, holding every repository under it. It
+assumes a CNCF Distribution registry, whose catalog API it crawls, from
+the path on, so the data directory's credentials for it must be allowed
+to list the catalog (the registry:catalog:* scope, with token auth).
+
+It keeps an index of their packages in --cache-dir, crawling them when
+it starts, and again every --crawl-interval, reading only what's new.
+With --hook-token-file, it also takes the registry's notifications, at
+/hooks/distribution with "Authorization: Bearer <token>", and indexes a
+repository again as soon as it's pushed to. Its home page searches the
+index by package, component, purl, repository, or tag, to filter by
+repository, security, signatures, and component type, and shows each
+package's
 components, with the commands that pull them, and its security posture:
 whether the scan published with it passes the "bomify security policy"
 rule that applies to it, with the VEX bomify pull would apply, from the
@@ -57,18 +69,23 @@ package; one that fails is refused. Packages are copied once into
 
 It reads registries with the data directory's credentials ("bomify
 login"), and needs no login of its own, so serve it only where its
-audience can reach it.
+audience can reach it: it shows anything those credentials can read
+under --registry.
 
-It reads registries as pages are requested, caching what it reads: a
-tag's package for --tag-ttl, since a tag can move, and anything read by
-digest for as long as it runs. It stops on SIGINT or SIGTERM, after
+A package's page reads the registry when it's requested, caching what it
+reads: a tag's package for --tag-ttl, since a tag can move, and anything
+read by digest for as long as it runs. The search page shows a package's
+security and signatures once its page has been opened. It stops on SIGINT or SIGTERM, after
 finishing the requests in flight.`
 
-const serveExample = `  # Browse two repositories at http://localhost:8080
-  bomify serve --repository registry.example.com/team/app --repository registry.example.com/team/llm
+const serveExample = `  # Search a team's packages at http://localhost:8080
+  bomify serve --registry registry.example.com/team
 
-  # Listen on another address, and check tags more often
-  bomify serve --repository registry.example.com/team/app --listen 127.0.0.1:9000 --tag-ttl 10s`
+  # Search a whole registry, indexing each push as the registry notifies
+  bomify serve --registry registry.example.com --hook-token-file /run/secrets/hook-token
+
+  # Listen on another address, and crawl more often
+  bomify serve --registry registry.example.com/team --listen 127.0.0.1:9000 --crawl-interval 5m`
 
 // serveShutdownTimeout bounds how long serve waits for requests in flight
 // once it's told to stop.
@@ -79,12 +96,17 @@ const serveShutdownTimeout = 10 * time.Second
 const serveReadHeaderTimeout = 10 * time.Second
 
 type serveOptions struct {
-	listen       string
-	repositories []string
-	tagTTL       time.Duration
-	cacheDir     string
-	cacheSize    string
+	listen        string
+	registries    []string
+	tagTTL        time.Duration
+	crawlInterval time.Duration
+	hookTokenFile string
+	cacheDir      string
+	cacheSize     string
 }
+
+// defaultCrawlInterval is how often serve crawls its registries again.
+const defaultCrawlInterval = 30 * time.Minute
 
 // defaultServeCacheSize is how much of its download cache serve keeps.
 const defaultServeCacheSize = "20GiB"
@@ -106,17 +128,24 @@ func serveCmd() *cobra.Command {
 	}
 
 	cmd.Flags().StringVar(&opts.listen, "listen", ":8080", "address to listen on, as host:port")
-	cmd.Flags().StringArrayVar(&opts.repositories, "repository", nil, "repository to serve, such as registry.example.com/team/app (repeatable; required)")
-	cmd.Flags().DurationVar(&opts.tagTTL, "tag-ttl", time.Minute, "how long to use a repository's tags before listing them again")
+	cmd.Flags().StringArrayVar(&opts.registries, "registry", nil, "registry to serve, or a repository path in one, such as registry.example.com/team (repeatable; required)")
+	cmd.Flags().DurationVar(&opts.tagTTL, "tag-ttl", time.Minute, "how long a package's page uses a repository's tags before listing them again")
+	cmd.Flags().DurationVar(&opts.crawlInterval, "crawl-interval", defaultCrawlInterval, "how often to crawl the registries again, for changes no notification told of")
+	cmd.Flags().StringVar(&opts.hookTokenFile, "hook-token-file", "", "file holding the token a registry's notifications must send; without it, notifications aren't taken")
 	cmd.Flags().StringVar(&opts.cacheDir, "cache-dir", "", "directory to cache downloaded packages in (default: bomify/serve in the user's cache directory)")
 	cmd.Flags().StringVar(&opts.cacheSize, "cache-size", defaultServeCacheSize, "most the download cache keeps, such as 500MiB or 20GiB")
-	_ = cmd.MarkFlagRequired("repository")
+	_ = cmd.MarkFlagRequired("registry")
 
 	return cmd
 }
 
 func runServe(cmd *cobra.Command, opts *serveOptions) error {
-	if err := checkRepositories(opts.repositories); err != nil {
+	scopes, err := parseScopes(opts.registries)
+	if err != nil {
+		return err
+	}
+	hookToken, err := readHookToken(opts.hookTokenFile)
+	if err != nil {
 		return err
 	}
 	logger := logging.FromContext(cmd.Context())
@@ -136,16 +165,37 @@ func runServe(cmd *cobra.Command, opts *serveOptions) error {
 	if err != nil {
 		return err
 	}
+	store, err := index.Open(filepath.Join(cacheDir, serveIndexFile))
+	if err != nil {
+		return err
+	}
+	defer store.Close()
 	cat := catalog.New(open, opts.tagTTL)
+	registry := func(host string) (indexer.Lister, error) {
+		return repository.NewRegistry(host)
+	}
+	indexerOpts := indexer.Options{
+		Store:    store,
+		Catalog:  cat,
+		Scopes:   scopes,
+		Registry: registry,
+		Interval: opts.crawlInterval,
+		Logger:   logger,
+	}
+	crawler := indexer.New(indexerOpts)
 	postures := posture.New(dataDir, opts.tagTTL, logger)
 	signatures := signers.New(dataDir, opts.tagTTL, logger)
 	serverOpts := web.Options{
-		Catalog:      cat,
-		Repositories: opts.repositories,
-		Postures:     postures,
-		Signatures:   signatures,
-		Downloads:    downloads,
-		Logger:       logger,
+		Catalog:    cat,
+		Scopes:     scopes,
+		Index:      store,
+		Indexer:    crawler,
+		Postures:   postures,
+		Signatures: signatures,
+		Downloads:  downloads,
+		DataDir:    dataDir,
+		HookToken:  hookToken,
+		Logger:     logger,
 	}
 	server, err := web.New(serverOpts)
 	if err != nil {
@@ -167,7 +217,8 @@ func runServe(cmd *cobra.Command, opts *serveOptions) error {
 	go func() {
 		served <- httpServer.Serve(listener)
 	}()
-	logger.Info("serving", "address", "http://"+listener.Addr().String(), "repositories", len(opts.repositories))
+	go crawler.Run(ctx)
+	logger.Info("serving", "address", "http://"+listener.Addr().String(), "registries", len(scopes))
 
 	select {
 	case err := <-served:
@@ -231,17 +282,35 @@ func parseSize(size string) (int64, error) {
 	return value * unit, nil
 }
 
-// checkRepositories fails unless each of repositories names a repository
-// alone, with no tag or digest.
-func checkRepositories(repositories []string) error {
-	for _, name := range repositories {
-		ref, err := registry.ParseReference(name)
+// serveIndexFile is the index's file in the cache directory.
+const serveIndexFile = "index.db"
+
+// parseScopes parses each --registry.
+func parseScopes(registries []string) ([]indexer.Scope, error) {
+	scopes := make([]indexer.Scope, 0, len(registries))
+	for _, name := range registries {
+		scope, err := indexer.ParseScope(name)
 		if err != nil {
-			return fmt.Errorf("--repository %s: %w", name, err)
+			return nil, fmt.Errorf("--registry: %w", err)
 		}
-		if ref.Reference != "" {
-			return fmt.Errorf("--repository %s: name a repository, without a tag or digest", name)
-		}
+		scopes = append(scopes, scope)
 	}
-	return nil
+	return scopes, nil
+}
+
+// readHookToken reads the notification token from path, or returns ""
+// for no path.
+func readHookToken(path string) (string, error) {
+	if path == "" {
+		return "", nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("--hook-token-file: %w", err)
+	}
+	token := strings.TrimSpace(string(data))
+	if token == "" {
+		return "", fmt.Errorf("--hook-token-file: %s is empty", path)
+	}
+	return token, nil
 }

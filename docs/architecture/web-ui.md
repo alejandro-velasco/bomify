@@ -1,7 +1,7 @@
 # Web UI
 
 `bomify serve` (`cmd/serve.go`) serves a read-only web UI over the
-repositories `--repository` names. It's **experimental**: its flags,
+registries `--registry` names: a registry, or a repository path in one. It's **experimental**: its flags,
 pages, and behavior may change in any release, without a major version.
 It's server-rendered from `internal/web`:
 
@@ -9,6 +9,8 @@ It's server-rendered from `internal/web`:
 | --- | --- |
 | `internal/web` | Routes, handlers, `html/template` pages and their stylesheet and script, all embedded (`templates/`, `static/`) |
 | `internal/web/catalog` | Reads repositories: their tags, and each package's SBOM and components |
+| `internal/web/index` | Stores what's known of the registry's packages in SQLite, and searches it |
+| `internal/web/indexer` | Crawls the registry into the index, and indexes a repository again when it changes |
 | `internal/web/posture` | Judges a package's scan against the scan policy rule that applies to it |
 | `internal/web/signers` | Verifies a package's signatures and provenance against its trust rule |
 | `internal/web/download` | Prepares downloads: a package's tarball, or one component's files |
@@ -21,9 +23,11 @@ the UI and the CLI can't disagree about a package.
 
 ## Reading packages
 
-The server reads only the repositories it was given: a request for any
-other is a 404 before anything is read, so it never reaches an arbitrary
-registry. `catalog.Catalog` opens each with `repository.New`
+The server reads only the repositories in its scopes, each a
+`--registry` (`indexer.Scope`): a request for any other is a 404 before
+anything is read, so it never reaches an arbitrary registry. A scope's
+path holds itself and the repositories under it, so `team` holds
+`team/app`, but not `teammate/app`. `catalog.Catalog` opens each with `repository.New`
 (`internal/oci/repository`), the client every registry command uses.
 
 - **Tags** (`Catalog.Tags`): listed with the registry's tags API,
@@ -124,14 +128,55 @@ includes `stamp.Rules`, when `conf/scan.json`, `conf/trust.json`, and
 the `vex/` and `keys/` indexes last changed, so changing a rule judges a
 package again on its next request.
 
-The home page lists every served repository's tags in one table,
-filtered by repository, security, signatures, or a search, from its
-query, 200 at a time; `/r/<repository>` redirects to it filtered to that
-repository. It shows, and filters by, a package's status only once it's
-been judged (`Evaluator.Cached`), and **Not checked** until then.
-Judging every package it lists, each a scan to read and signatures to
-verify, which runs plugins, would make it slow. A repository it can't
-list is named at the top; if it can list none, it's a 502.
+## Searching
+
+A registry can hold far more tags than a page request can read, and no
+OCI API searches one, so the home page searches an index the server
+keeps instead: `index.Store`, a SQLite database (the pure Go
+`modernc.org/sqlite`, so builds stay CGO-free) at `<--cache-dir>/index.db`.
+It holds each repository's tags, and each package's SBOM name and
+version, its components, and its statuses, with an FTS5 table of each
+package's words: its repository and that path's elements, its tags,
+name, and version, and its components' names, versions, types, and
+purls. A search matches each word it's given as a prefix of one of
+them, or of one of their pieces split at `-_.@:/`, so `gitlab-exp`
+finds `gitlab-exporter`, and `exporter` finds it too. The index is a
+cache: one of another format (`PRAGMA user_version`) is dropped and
+crawled afresh.
+
+`indexer.Indexer` keeps the index:
+
+- **Crawling** (`Indexer.Crawl`): when the server starts, then every
+  `--crawl-interval`, it lists each scope's repositories through
+  Distribution's catalog API, `/v2/_catalog`. That's sorted by name, and
+  its `last` parameter means "start after", so a scope's crawl starts at
+  `last=<path>/` and stops at the first name outside it, reading only
+  the scope's part of the catalog. Repositories are indexed four at
+  once. An indexed repository the catalog no longer lists is forgotten.
+- **Indexing a repository** (`Indexer.Index`): it lists the tags afresh
+  (`Catalog.Forget`, then `Catalog.Tags`), reads each package a tag
+  names that the index doesn't know (`Catalog.Read`, which doesn't cache
+  it, so a crawl doesn't hold the registry in memory), and records the
+  tags in place of the old ones, forgetting digests no tag names any
+  more. A digest that isn't a package is recorded as such, so it isn't
+  read again.
+- **Notifications**: with `--hook-token-file`, `POST /hooks/distribution`
+  takes a Distribution registry's notifications, with the token as a
+  bearer token, and indexes each repository in a scope that an event
+  says was pushed to (a manifest or tag) or deleted from, as soon as it
+  can (`Indexer.Changed`).
+
+A package's statuses are recorded when its page or findings page judges
+it, with the rules stamp they were judged under. A status judged under
+other rules shows, and filters, as **Not checked**, as does one never
+judged: judging every package, each a scan to read and signatures to
+verify, which runs plugins, would make crawling slow.
+
+Results list one row per tag, newest package first, 200 at a time. Each
+filter's options count the packages matching the search text with each
+value, ignoring the other filters, as the findings page counts them.
+`/r/<repository>` redirects to the search filtered to that repository,
+and `?scope=` searches within one scope, as the sidebar links do.
 
 ## Downloads
 
@@ -184,6 +229,8 @@ select.
 - **Log anyone in.** It reads registries with the data directory's
   credentials, so anyone who can reach it sees what it serves.
 - **Scan.** It judges the scan published with a package.
-- **Search, or list a registry's repositories.** It serves the ones
-  it's given.
+- **Crawl registries other than Distribution.** It needs the catalog
+  API, sorted by name; GHCR and Docker Hub don't serve one.
+- **Judge every package up front.** A package's statuses show once its
+  page has been opened.
 - **Write.** It never pushes, signs, or deletes anything.
