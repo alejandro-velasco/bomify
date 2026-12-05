@@ -74,7 +74,7 @@ RELEASE_PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/a
 #
 ################################################################################
 
-.PHONY: build build-container container-prebuilt container-bomify container-plugins push-container build-renovate-container push-renovate-container plugins go-plugins rust-plugins dist prebuilt-plugins prebuilt-go-plugins prebuilt-rust-plugins plugin-packages push-plugin-packages docs diagrams docs-site-sync docs-site docs-site-serve install install-bin install-plugins test test-go test-rust fuzz cover-transfer tidy clean
+.PHONY: build build-container container-prebuilt container-bomify container-plugins push-container build-renovate-container push-renovate-container plugins go-plugins rust-plugins dist prebuilt-plugins prebuilt-go-plugins prebuilt-rust-plugins plugin-packages push-plugin-packages docs sqlc sqlc-check diagrams docs-site-sync docs-site docs-site-serve install install-bin install-plugins test test-go test-rust fuzz cover-transfer tidy clean
 
 # build builds bomify and bomify-ui for this machine, statically
 # (CGO_ENABLED=0), as a release does (see dist), so they run anywhere a
@@ -242,6 +242,18 @@ docs:
 	mkdir -p docs/reference
 	go run ./cmd/bomify --docs-dir docs/reference
 	go run ./cmd/bomify-ui --docs-dir docs/reference
+
+# sqlc generates the web UI index's Go (internal/web/index/db) from its
+# schema and queries (internal/web/index/sql), as sqlc.yaml there says;
+# sqlc-check fails if what's committed isn't what they generate. Both need
+# the sqlc build.yml pins (1.31.1), since the generated files record it.
+SQLC ?= sqlc
+
+sqlc:
+	cd internal/web/index && $(SQLC) generate
+
+sqlc-check:
+	cd internal/web/index && $(SQLC) diff
 
 # diagrams renders every docs/diagrams/*.mmd source to an .svg file
 # alongside it. See hack/diagrams.sh.

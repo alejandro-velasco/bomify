@@ -12,7 +12,12 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/platform-tooling/bomify/internal/logging"
+	"github.com/platform-tooling/bomify/internal/testutil/pgtest"
 )
+
+func TestMain(m *testing.M) {
+	pgtest.Main(m)
+}
 
 func newTestRootCmd(t *testing.T) *cobra.Command {
 	t.Helper()
@@ -37,7 +42,7 @@ func TestIsMarkedExperimental(t *testing.T) {
 func TestFlags(t *testing.T) {
 	root := newTestRootCmd(t)
 
-	for _, name := range []string{"data-dir", "verbose", "listen", "registry", "tag-ttl", "crawl-interval", "hook-token-file", "cache-dir", "cache-size"} {
+	for _, name := range []string{"data-dir", "verbose", "listen", "registry", "tag-ttl", "crawl-interval", "hook-token-file", "cache-dir", "cache-size", "database-url"} {
 		if root.Flags().Lookup(name) == nil {
 			t.Errorf("bomify-ui: missing --%s", name)
 		}
@@ -117,11 +122,13 @@ func TestRunStopsWhenItsContextEnds(t *testing.T) {
 	root := newTestRootCmd(t)
 	root.SetContext(logging.WithContext(ctx, logger))
 	opts := &options{
-		listen:     "127.0.0.1:0",
-		registries: []string{"registry.example.com/team"},
-		tagTTL:     time.Minute,
-		cacheDir:   t.TempDir(),
-		cacheSize:  "1GiB",
+		listen:      "127.0.0.1:0",
+		registries:  []string{"registry.example.com/team"},
+		tagTTL:      time.Minute,
+		cacheDir:    t.TempDir(),
+		cacheSize:   "1GiB",
+		databaseURL: pgtest.URL(),
+		schema:      pgtest.Schema(t),
 	}
 
 	done := make(chan error, 1)
