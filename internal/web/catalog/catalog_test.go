@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"errors"
+	"net/http"
 	"testing"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 	"oras.land/oras-go/v2"
 	"oras.land/oras-go/v2/content/oci"
+	"oras.land/oras-go/v2/registry/remote/errcode"
 
 	"github.com/platform-tooling/bomify/internal/web/webtest"
 )
@@ -145,5 +147,32 @@ func TestTagsAreListedAgainOnlyAfterTheirTTL(t *testing.T) {
 		if repo.lists != step.wantLists {
 			t.Errorf("after %v more: listed %d times, want %d", step.advance, repo.lists, step.wantLists)
 		}
+	}
+}
+
+// missingRepository is a repository nothing has been pushed to.
+type missingRepository struct {
+	webtest.Registry
+}
+
+func (missingRepository) Tags(context.Context, string, func(tags []string) error) error {
+	response := &errcode.ErrorResponse{
+		Method:     http.MethodGet,
+		StatusCode: http.StatusNotFound,
+	}
+	return response
+}
+
+func TestTagsOfARepositoryNothingIsPushedToAreNone(t *testing.T) {
+	repo := missingRepository{
+		Registry: webtest.Registry{Store: webtest.NewStore(t)},
+	}
+	open := func(string) (Repository, error) { return repo, nil }
+	catalog := New(open, time.Minute)
+
+	tags, err := catalog.Tags(context.Background(), webtest.Repository)
+
+	if err != nil || len(tags) != 0 {
+		t.Errorf("Tags() = %v, %v, want none", tags, err)
 	}
 }

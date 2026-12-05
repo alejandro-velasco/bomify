@@ -2,7 +2,7 @@
 
 {{define "content"}}
 {{with .Package}}
-<nav class="breadcrumbs"><a href="/">Repositories</a> / <a href="/r/{{.Repository}}">{{.Repository}}</a> / <a href="/p/{{.Ref}}">{{if .Name}}{{.Name}}{{if .Version}} {{.Version}}{{end}}{{else}}<code>{{shortDigest .Digest}}</code>{{end}}</a> / Findings</nav>
+<nav class="breadcrumbs"><a href="/">Packages</a> / <a href="{{repositoryURL .Repository}}">{{.Repository}}</a> / <a href="/p/{{.Ref}}">{{if .Name}}{{.Name}}{{if .Version}} {{.Version}}{{end}}{{else}}<code>{{shortDigest .Digest}}</code>{{end}}</a> / Findings</nav>
 <h1>Findings in {{if .Name}}{{.Name}}{{if .Version}} <span class="version">{{.Version}}</span>{{end}}{{else}}{{.Repository}}{{end}}</h1>
 {{end}}
 {{with .Posture}}
@@ -11,18 +11,7 @@
 {{end}}
 
 <form class="filters" method="get" action="{{.ResetURL}}">
-  {{range .Facets}}
-  <div class="field">
-    <span class="field-label" aria-hidden="true">{{.Legend}}</span>
-    <details class="dropdown">
-      <summary aria-label="{{.Legend}}: {{.Summary}}">{{.Summary}}</summary>
-      <fieldset>
-        <legend class="visually-hidden">{{.Legend}}</legend>
-        {{template "checks" .}}
-      </fieldset>
-    </details>
-  </div>
-  {{end}}
+  {{range .Facets}}{{template "dropdown" .}}{{end}}
   <label>Search
     <input type="search" name="q" value="{{.Filter.Query}}" placeholder="ID or package">
   </label>
@@ -67,6 +56,3 @@
 {{end}}
 {{end}}
 
-{{/* checks are a facet's options, as checkboxes. */}}
-{{define "checks"}}{{$name := .Name}}{{range .Options}}<label class="check"><input type="checkbox" name="{{$name}}" value="{{.Value}}"{{if .Selected}} checked{{end}}> <span{{if .Class}} class="{{.Class}}"{{end}}>{{.Label}}</span> <span class="muted">{{count .Count}}</span></label>
-        {{end}}{{end}}

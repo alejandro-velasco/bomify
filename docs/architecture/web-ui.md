@@ -31,7 +31,9 @@ registry. `catalog.Catalog` opens each with `repository.New`
   name signatures and reports, not packages. Each is resolved, and its
   index read for its `org.opencontainers.image.created`, up to eight at
   once. A tag naming something else, such as an image, is marked
-  `ErrNotPackage`. The list is cached for `--tag-ttl`, since tags move.
+  `ErrNotPackage`. A repository the registry doesn't know, as one
+  nothing has been pushed to yet, has no tags. The list is cached for
+  `--tag-ttl`, since tags move.
 - **Packages** (`Catalog.Package`): read by digest with
   `transfer.FetchPackage`, `pull.Components`, and the SBOM's
   `metadata.component`, and cached for as long as the server runs, since
@@ -122,9 +124,14 @@ includes `stamp.Rules`, when `conf/scan.json`, `conf/trust.json`, and
 the `vex/` and `keys/` indexes last changed, so changing a rule judges a
 package again on its next request.
 
-A repository's page shows a package's status only once it's been judged
-(`Evaluator.Cached`). Judging every package it lists, each a scan to
-read and signatures to verify, which runs plugins, would make it slow.
+The home page lists every served repository's tags in one table,
+filtered by repository, security, signatures, or a search, from its
+query, 200 at a time; `/r/<repository>` redirects to it filtered to that
+repository. It shows, and filters by, a package's status only once it's
+been judged (`Evaluator.Cached`), and **Not checked** until then.
+Judging every package it lists, each a scan to read and signatures to
+verify, which runs plugins, would make it slow. A repository it can't
+list is named at the top; if it can list none, it's a 502.
 
 ## Downloads
 

@@ -32,8 +32,9 @@ const serveLong = `Experimental: serve's flags, pages, and behavior may change i
 release, without a major version.
 
 Serve runs a read-only web server for browsing the packages in the
-repositories --repository names, and only those: it lists each
-repository's packages, by tag, newest first, and shows each package's
+repositories --repository names, and only those: it lists their
+packages, by tag, newest first, to filter by repository, security, and
+signatures, and shows each package's
 components, with the commands that pull them, and its security posture:
 whether the scan published with it passes the "bomify security policy"
 rule that applies to it, with the VEX bomify pull would apply, from the

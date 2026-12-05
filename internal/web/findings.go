@@ -229,20 +229,15 @@ func newFindingsView(pkg *catalog.Package, judged *posture.Posture, filter findi
 	}
 	rows := groupFindings(matched, names)
 	view.Matched = len(rows)
-	pages := max(1, (len(rows)+findingsPageSize-1)/findingsPageSize)
-	page := min(filter.Page, pages)
-	start := (page - 1) * findingsPageSize
-	end := min(start+findingsPageSize, len(rows))
-	if start < end {
-		view.First = start + 1
-		view.Last = end
-		view.Rows = rows[start:end]
+	span := paginate(len(rows), filter.Page, findingsPageSize)
+	view.First = span.First
+	view.Last = span.Last
+	view.Rows = rows[span.Start:span.End]
+	if span.Page > 1 {
+		view.PreviousURL = address + "?" + filter.encode(span.Page-1)
 	}
-	if page > 1 {
-		view.PreviousURL = address + "?" + filter.encode(page-1)
-	}
-	if page < pages {
-		view.NextURL = address + "?" + filter.encode(page+1)
+	if span.Page < span.Pages {
+		view.NextURL = address + "?" + filter.encode(span.Page+1)
 	}
 	return view
 }

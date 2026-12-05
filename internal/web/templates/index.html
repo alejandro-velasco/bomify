@@ -1,8 +1,44 @@
-{{define "title"}}Repositories{{end}}
+{{define "title"}}Packages{{end}}
 
 {{define "content"}}
-<h1>Repositories</h1>
-<ul class="repositories">
-{{range .Repositories}}  <li><a href="/r/{{.}}">{{.}}</a></li>
-{{end}}</ul>
+<h1>Packages</h1>
+{{range .Unreadable}}<p class="error">Couldn't read {{.Repository}}: {{.Err}}</p>
+{{end}}
+<form class="filters" method="get" action="{{.ResetURL}}">
+  {{range .Facets}}{{template "dropdown" .}}{{end}}
+  <label>Search
+    <input type="search" name="q" value="{{.Filter.Query}}" placeholder="Repository or tag">
+  </label>
+  <div class="actions">
+    <button type="submit">Filter</button>
+    <a href="{{.ResetURL}}">Reset</a>
+  </div>
+</form>
+
+<p class="muted">{{if .Matched}}Showing {{count .First}}–{{count .Last}} of {{plural .Matched "package" "packages"}}{{if ne .Matched .Total}}, filtered from {{count .Total}}{{end}}.{{else}}No packages{{if .Total}} match the filter, of {{count .Total}}{{end}}.{{end}} Security and signatures show once a package has been opened.</p>
+
+{{if .Rows}}
+<table class="packages">
+  <thead>
+    <tr><th scope="col">Repository</th><th scope="col">Tag</th><th scope="col">Digest</th><th scope="col">Created</th><th scope="col">Security</th><th scope="col">Signatures</th></tr>
+  </thead>
+  <tbody>
+{{range .Rows}}    <tr>
+      <td><a class="quiet" href="{{repositoryURL .Repository}}">{{.Repository}}</a></td>
+      <td>{{if or .Err (not .Digest)}}{{.Name}}{{else}}<a href="/p/{{.Repository}}@{{.Digest}}">{{.Name}}</a>{{end}}</td>
+      <td><code title="{{.Digest}}">{{shortDigest .Digest}}</code></td>
+      <td>{{if .Err}}<span class="error">{{.Err}}</span>{{else}}{{created .Created}}{{end}}</td>
+      <td>{{if .Status}}<span class="badge status {{.Class}}">{{.Status}}</span>{{else}}<span class="muted" title="Open the package to judge it">-</span>{{end}}</td>
+      <td>{{if .Signatures}}<span class="badge status {{.SignaturesClass}}">{{.Signatures}}</span>{{else}}<span class="muted" title="Open the package to verify it">-</span>{{end}}</td>
+    </tr>
+{{end}}  </tbody>
+</table>
+{{end}}
+
+{{if or .PreviousURL .NextURL}}
+<nav class="pages">
+  {{if .PreviousURL}}<a href="{{.PreviousURL}}">← Previous</a>{{end}}
+  {{if .NextURL}}<a href="{{.NextURL}}">Next →</a>{{end}}
+</nav>
+{{end}}
 {{end}}

@@ -32,9 +32,12 @@ bomify serve \
   --repository registry.example.com/team/llm-serving
 ```
 
-Open <http://localhost:8080>. The home page lists the repositories, and
-each one's page lists its packages by tag, newest first. `--listen`
-picks another address, such as `127.0.0.1:9000`.
+Open <http://localhost:8080>. The home page lists the packages in every
+repository, by tag, newest first. Filter them, from the top of the page,
+by repository, security status, and signature status, or search by
+repository or tag. Check several values of one filter to see packages
+with any of them. `--listen` picks another address, such as
+`127.0.0.1:9000`.
 
 It reads registries with your data directory's credentials, so log in
 first for a private one (see [`bomify login`](../usage/reference/bomify_login.md)).
@@ -83,7 +86,7 @@ A change to a rule applies from the next page you open.
 
 ## 3. Read a package's page
 
-Open a tag on a repository's page. Its page shows:
+Open a tag on the packages page. Its page shows:
 
 | Section | What it says |
 | --- | --- |
@@ -96,8 +99,9 @@ The Security section judges the scan the publisher attached to the
 package. When a rule asks it to, `bomify pull` scans the package afresh
 instead, so the two can differ once new vulnerabilities are known.
 
-Once you've opened a package, its repository's page shows its security
-and signature status too.
+Once you've opened a package, the packages page shows its security and
+signature status too, and filters by them. Until then, it's **Not
+checked**.
 
 ## 4. Look into its findings
 

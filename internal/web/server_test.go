@@ -108,16 +108,13 @@ func TestRoutes(t *testing.T) {
 			path:        "/",
 			wantStatus:  http.StatusOK,
 			wantType:    "text/html",
-			wantContent: []string{`href="/r/registry.example.com/team/app"`, "Experimental"},
-		},
-		{
-			path:       "/r/" + webtest.Repository,
-			wantStatus: http.StatusOK,
-			wantType:   "text/html",
 			wantContent: []string{
+				"Experimental",
+				`<a class="quiet" href="/?repository=registry.example.com%2Fteam%2Fapp">registry.example.com/team/app</a>`,
 				`<a href="/p/registry.example.com/team/app@sha256:` + digest + `">1.0</a>`,
 				digest[:shortDigestLength],
 				"2026-03-04 05:06 UTC",
+				`<input type="checkbox" name="repository" value="registry.example.com/team/app"> <span>registry.example.com/team/app</span> <span class="muted">1</span>`,
 			},
 		},
 		{
@@ -242,11 +239,62 @@ func TestEveryResponseSetsSecurityHeaders(t *testing.T) {
 	}
 }
 
+func TestARepositoryPageIsThePackagesFilteredToIt(t *testing.T) {
+	server, _ := newTestServer(t)
+
+	status, header, _ := get(t, server, "/r/"+webtest.Repository)
+
+	want := "/?repository=registry.example.com%2Fteam%2Fapp"
+	if status != http.StatusFound || header.Get("Location") != want {
+		t.Errorf("got %d to %q, want %d to %q", status, header.Get("Location"), http.StatusFound, want)
+	}
+}
+
+func TestPackagesPageFilters(t *testing.T) {
+	server, pinned, _ := scannedServer(t)
+	// Judge the package, so its security shows.
+	get(t, server, "/p/"+pinned)
+
+	for _, test := range []struct {
+		name  string
+		query string
+		want  bool
+	}{
+		{name: "everything", want: true},
+		{name: "by repository", query: "repository=" + url.QueryEscape(webtest.Repository), want: true},
+		{name: "by another repository", query: "repository=registry.example.com%2Fother", want: false},
+		{name: "by any of several securities", query: "security=fail&security=pass", want: true},
+		{name: "by security it lacks", query: "security=pass", want: false},
+		{name: "by signatures", query: "signatures=unsigned", want: true},
+		{name: "by search of tags", query: "q=1.0", want: true},
+		{name: "by search matching nothing", query: "q=nope", want: false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, _, body := get(t, server, "/?"+test.query)
+			listed := strings.Contains(body, `<a href="/p/`+pinned+`">1.0</a>`)
+			if listed != test.want {
+				t.Errorf("listed = %t, want %t:\n%s", listed, test.want, body)
+			}
+		})
+	}
+
+	_, _, body := get(t, server, "/?security=fail")
+	for _, want := range []string{
+		`<summary aria-label="Security: Fail">Fail</summary>`,
+		`<input type="checkbox" name="security" value="fail" checked> <span>Fail</span> <span class="muted">1</span>`,
+		"Showing 1–1 of 1 package.",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("packages page lacks %q:\n%s", want, body)
+		}
+	}
+}
+
 func TestRepositoryThatCannotBeReadIsABadGateway(t *testing.T) {
 	open := func(string) (catalog.Repository, error) { return nil, errors.New("registry unreachable") }
 	server := startServer(t, open, t.TempDir())
 
-	status, _, body := get(t, server, "/r/"+webtest.Repository)
+	status, _, body := get(t, server, "/")
 
 	if status != http.StatusBadGateway {
 		t.Errorf("status = %d, want %d", status, http.StatusBadGateway)
@@ -321,10 +369,10 @@ func TestPackagePageShowsItsSecurityPosture(t *testing.T) {
 		t.Errorf("package page lists findings, want only their summary:\n%s", body)
 	}
 
-	// Once judged, the repository's page shows it too.
-	_, _, listing := get(t, server, "/r/"+webtest.Repository)
+	// Once judged, the packages page shows it too.
+	_, _, listing := get(t, server, "/")
 	if !strings.Contains(listing, `<span class="badge status fail">Fail</span>`) {
-		t.Errorf("repository page lacks the package's judged status:\n%s", listing)
+		t.Errorf("packages page lacks the package's judged status:\n%s", listing)
 	}
 }
 
@@ -370,9 +418,9 @@ func TestPackagePageShowsWhoSignedIt(t *testing.T) {
 		}
 	}
 
-	_, _, listing := get(t, server, "/r/"+webtest.Repository)
+	_, _, listing := get(t, server, "/")
 	if !strings.Contains(listing, `<span class="badge status pass">Verified</span>`) {
-		t.Errorf("repository page lacks the package's verified signatures:\n%s", listing)
+		t.Errorf("packages page lacks the package's verified signatures:\n%s", listing)
 	}
 }
 
@@ -484,9 +532,9 @@ func TestADownloadThatFailsVerificationIsForbidden(t *testing.T) {
 
 func TestPackagePageLinksItsDownloads(t *testing.T) {
 	server, digest := newTestServer(t)
-	// The repository's page lists its tags, which the package's download
+	// The packages page lists its tags, which the package's download
 	// restores it as.
-	get(t, server, "/r/"+webtest.Repository)
+	get(t, server, "/")
 
 	_, _, body := get(t, server, "/p/"+webtest.Repository+"@sha256:"+digest)
 

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -16,7 +17,9 @@ import (
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 	"golang.org/x/sync/errgroup"
 	"oras.land/oras-go/v2"
+	"oras.land/oras-go/v2/errdef"
 	"oras.land/oras-go/v2/registry"
+	"oras.land/oras-go/v2/registry/remote/errcode"
 
 	"github.com/platform-tooling/bomify/internal/oci/transfer"
 )
@@ -170,7 +173,20 @@ func listTags(ctx context.Context, repo Repository) ([]string, error) {
 		}
 		return nil
 	})
+	if isNotFound(err) {
+		return nil, nil
+	}
 	return names, err
+}
+
+// isNotFound reports whether err says a repository doesn't exist, as a
+// registry says of one nothing has been pushed to yet.
+func isNotFound(err error) bool {
+	if errors.Is(err, errdef.ErrNotFound) {
+		return true
+	}
+	var response *errcode.ErrorResponse
+	return errors.As(err, &response) && response.StatusCode == http.StatusNotFound
 }
 
 // readTag resolves the tag name in repo, and reads when its package was
