@@ -637,6 +637,24 @@ func TestFindingsPageOffersEachFiltersValuesWithCounts(t *testing.T) {
 	}
 }
 
+func TestFindingsPageDropdownsSayWhatsChecked(t *testing.T) {
+	server, pinned, _ := scannedServer(t)
+
+	_, _, body := get(t, server, "/findings/"+pinned+"?status=failing&status=below&tool="+webtest.Scanner)
+
+	for _, want := range []string{
+		`<summary aria-label="Status: 2 selected">2 selected</summary>`,
+		`<summary aria-label="Tool: grype">grype</summary>`,
+		`<summary aria-label="Component: Any">Any</summary>`,
+		`<input type="checkbox" name="status" value="failing" checked>`,
+		`<input type="checkbox" name="status" value="below" checked>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("findings page lacks %q:\n%s", want, body)
+		}
+	}
+}
+
 func TestFindingsPageForATagRedirectsKeepingItsFilter(t *testing.T) {
 	server, pinned, _ := scannedServer(t)
 

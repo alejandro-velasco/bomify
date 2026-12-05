@@ -119,11 +119,14 @@ func anyOf(values []string, value string) bool {
 }
 
 // facet is one field a findings page's filter offers, as checkboxes:
-// Name is its query parameter.
+// Name is its query parameter. A Dropdown facet's checkboxes are in a
+// dropdown, which Summary labels with what's checked.
 type facet struct {
-	Name    string
-	Legend  string
-	Options []option
+	Name     string
+	Legend   string
+	Dropdown bool
+	Summary  string
+	Options  []option
 }
 
 // option is one value a findings page's filter offers, with how many
@@ -299,18 +302,38 @@ func facets(details []posture.Detail, filter findingsFilter, names map[string]st
 
 	all := []facet{
 		{Name: "severity", Legend: "Severity", Options: severities},
-		{Name: "status", Legend: "Status", Options: statuses},
-		{Name: "tool", Legend: "Tool", Options: tools},
-		{Name: "type", Legend: "Package type", Options: types},
-		{Name: "component", Legend: "Component", Options: components},
+		{Name: "status", Legend: "Status", Dropdown: true, Options: statuses},
+		{Name: "tool", Legend: "Tool", Dropdown: true, Options: tools},
+		{Name: "component", Legend: "Component", Dropdown: true, Options: components},
+		{Name: "type", Legend: "Package type", Dropdown: true, Options: types},
 	}
 	var offered []facet
 	for _, field := range all {
-		if len(field.Options) > 0 {
-			offered = append(offered, field)
+		if len(field.Options) == 0 {
+			continue
 		}
+		field.Summary = checkedSummary(field.Options)
+		offered = append(offered, field)
 	}
 	return offered
+}
+
+// checkedSummary says which of options are checked: "Any" for none, the
+// one's label, or how many.
+func checkedSummary(options []option) string {
+	var checked []string
+	for _, choice := range options {
+		if choice.Selected {
+			checked = append(checked, choice.Label)
+		}
+	}
+	if len(checked) == 0 {
+		return "Any"
+	}
+	if len(checked) == 1 {
+		return checked[0]
+	}
+	return strconv.Itoa(len(checked)) + " selected"
 }
 
 // countedOptions offers each of counts' values, labeled by labels (or as
