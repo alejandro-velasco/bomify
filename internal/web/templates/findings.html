@@ -55,22 +55,28 @@
   </div>
 </form>
 
-<p class="muted">{{if .Matched}}Showing {{count .First}}–{{count .Last}} of {{plural .Matched "finding" "findings"}}{{if ne .Matched .Total}}, filtered from {{count .Total}}{{end}}.{{else}}No findings{{if .Total}} match the filter, of {{count .Total}}{{end}}.{{end}}</p>
+<p class="muted">{{if .Matched}}Showing {{count .First}}–{{count .Last}} of {{plural .Matched "vulnerability" "vulnerabilities"}}{{if ne .Matched .Total}}, filtered from {{count .Total}}{{end}}.{{else}}No vulnerabilities{{if .Total}} match the filter, of {{count .Total}}{{end}}.{{end}}</p>
 
 {{if .Rows}}
 <table class="findings">
   <thead>
-    <tr><th scope="col">Vulnerability</th><th scope="col">Severity</th><th scope="col">Status</th><th scope="col">Component</th><th scope="col">Package</th><th scope="col">Fix</th><th scope="col">Tool</th></tr>
+    <tr><th scope="col">Vulnerability</th><th scope="col">Severity</th><th scope="col">Status</th><th scope="col">Affected components</th><th scope="col">Fix</th><th scope="col">Tool</th></tr>
   </thead>
   <tbody>
 {{range .Rows}}    <tr>
       <td>{{if .URL}}<a href="{{.URL}}">{{.ID}}</a>{{else}}{{.ID}}{{end}}</td>
       <td><span class="severity {{.Severity}}">{{.Severity}}</span></td>
-      <td><span class="badge status {{.StatusClass}}">{{.Status}}</span>{{if .Statement}}<div class="muted small" title="{{.Source}}">{{.Statement}}</div>{{end}}</td>
-      <td>{{.Component}}</td>
-      <td>{{.Package}}{{if .PackageType}} <span class="platform">{{.PackageType}}</span>{{end}}</td>
-      <td class="small">{{if .Recommendation}}{{.Recommendation}}{{else}}<span class="muted">-</span>{{end}}</td>
-      <td>{{.Tool}}</td>
+      <td><span class="badge status {{.StatusClass}}">{{.Status}}</span></td>
+      <td>
+        <ul class="affected">
+{{range .Components}}          <li><strong>{{.Name}}</strong>{{if .Exempted}} <span class="badge status pass" title="{{.Source}}">Exempted by VEX</span>{{end}}
+            <div class="small">{{range $index, $package := .Packages}}{{if $index}}, {{end}}{{$package}}{{end}}</div>
+            {{if .Statement}}<div class="muted small" title="{{.Source}}">{{.Statement}}</div>{{end}}
+          </li>
+{{end}}        </ul>
+      </td>
+      <td class="small">{{range .Fixes}}<div>{{.}}</div>{{else}}<span class="muted">-</span>{{end}}</td>
+      <td>{{range $index, $tool := .Tools}}{{if $index}}, {{end}}{{$tool}}{{end}}</td>
     </tr>
 {{end}}  </tbody>
 </table>

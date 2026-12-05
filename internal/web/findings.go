@@ -14,7 +14,8 @@ import (
 	"github.com/platform-tooling/bomify/internal/web/posture"
 )
 
-// findingsPageSize is how many findings a findings page lists at once.
+// findingsPageSize is how many vulnerabilities a findings page lists at
+// once.
 const findingsPageSize = 200
 
 // severityOrder is every severity, most severe first, as a findings page
@@ -111,7 +112,7 @@ func (f findingsFilter) encode(page int) string {
 }
 
 // option is one value a findings page's filter offers, with how many
-// findings have it.
+// vulnerabilities have it.
 type option struct {
 	Value    string
 	Label    string
@@ -119,38 +120,20 @@ type option struct {
 	Selected bool
 }
 
-// detailRow is a finding, as a findings page lists it.
-type detailRow struct {
-	ID       string
-	URL      string
-	Severity string
-	Status   string
-	// StatusClass is the status badge's CSS class.
-	StatusClass    string
-	Component      string
-	Package        string
-	PackageType    string
-	Recommendation string
-	Tool           string
-	// Statement says why VEX exempts it, and Source which document says so.
-	Statement string
-	Source    string
-}
-
 // findingsView is a package's findings page.
 type findingsView struct {
 	Package *catalog.Package
 	Posture *postureView
 	Filter  findingsFilter
-	// The filter's options, each with its count among all the findings.
+	// The filter's options, each with how many vulnerabilities have it.
 	Severities []option
 	Tools      []option
 	Statuses   []option
 	Components []option
 	Types      []option
-	// Rows are this page's findings, First to Last of Matched, out of
-	// Total.
-	Rows    []detailRow
+	// Rows are this page's vulnerabilities, First to Last of Matched, out
+	// of Total.
+	Rows    []vulnerabilityRow
 	Total   int
 	Matched int
 	First   int
@@ -208,8 +191,9 @@ func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, http.StatusOK, "findings", view)
 }
 
-// newFindingsView lists judged's findings that pass filter, a page of
-// them at a time.
+// newFindingsView lists the vulnerabilities in judged's findings that
+// pass filter, each with the components they pass it in, a page at a
+// time.
 func newFindingsView(pkg *catalog.Package, judged *posture.Posture, filter findingsFilter) *findingsView {
 	names := componentNames(pkg)
 	address := findingsURL(pkg)
@@ -217,7 +201,7 @@ func newFindingsView(pkg *catalog.Package, judged *posture.Posture, filter findi
 		Package:  pkg,
 		Posture:  newPostureView(judged, pkg),
 		Filter:   filter,
-		Total:    len(judged.Details),
+		Total:    distinctVulnerabilities(judged.Details),
 		ResetURL: address,
 	}
 	view.Severities, view.Tools, view.Statuses, view.Components, view.Types = facets(judged.Details, filter, names)
@@ -228,18 +212,16 @@ func newFindingsView(pkg *catalog.Package, judged *posture.Posture, filter findi
 			matched = append(matched, detail)
 		}
 	}
-	view.Matched = len(matched)
-	pages := max(1, (len(matched)+findingsPageSize-1)/findingsPageSize)
+	rows := groupFindings(matched, names)
+	view.Matched = len(rows)
+	pages := max(1, (len(rows)+findingsPageSize-1)/findingsPageSize)
 	page := min(filter.Page, pages)
 	start := (page - 1) * findingsPageSize
-	end := min(start+findingsPageSize, len(matched))
+	end := min(start+findingsPageSize, len(rows))
 	if start < end {
 		view.First = start + 1
 		view.Last = end
-	}
-	for _, detail := range matched[start:end] {
-		row := newDetailRow(detail, names)
-		view.Rows = append(view.Rows, row)
+		view.Rows = rows[start:end]
 	}
 	if page > 1 {
 		view.PreviousURL = address + "?" + filter.encode(page-1)
@@ -250,23 +232,18 @@ func newFindingsView(pkg *catalog.Package, judged *posture.Posture, filter findi
 	return view
 }
 
-// facets counts every value of each field the filter offers among
-// details, marking the filter's choices selected.
+// facets offers every value of each field the filter offers among
+// details, with how many vulnerabilities have it, marking the filter's
+// choices selected.
 func facets(details []posture.Detail, filter findingsFilter, names map[string]string) (severities, tools, statuses, components, types []option) {
-	severityCounts := map[string]int{}
-	toolCounts := map[string]int{}
-	statusCounts := map[string]int{}
-	componentCounts := map[string]int{}
-	typeCounts := map[string]int{}
+	severityCounts := vulnerabilitiesBy(details, func(detail posture.Detail) string { return detail.Severity.String() })
+	statusCounts := vulnerabilitiesBy(details, func(detail posture.Detail) string { return detail.Status.Key() })
+	toolCounts := vulnerabilitiesBy(details, func(detail posture.Detail) string { return detail.Scanner })
+	componentCounts := vulnerabilitiesBy(details, func(detail posture.Detail) string { return detail.ComponentPurl })
+	typeCounts := vulnerabilitiesBy(details, func(detail posture.Detail) string { return detail.PackageType })
+	delete(typeCounts, "")
 	componentLabels := map[string]string{}
 	for _, detail := range details {
-		severityCounts[detail.Severity.String()]++
-		toolCounts[detail.Scanner]++
-		statusCounts[detail.Status.Key()]++
-		componentCounts[detail.ComponentPurl]++
-		if detail.PackageType != "" {
-			typeCounts[detail.PackageType]++
-		}
 		label := names[detail.ComponentPurl]
 		if label == "" {
 			label = detail.Component
@@ -307,7 +284,7 @@ func facets(details []posture.Detail, filter findingsFilter, names map[string]st
 }
 
 // countedOptions offers each of counts' values, labeled by labels (or as
-// themselves), most findings first, then by label.
+// themselves), most vulnerabilities first, then by label.
 func countedOptions(counts map[string]int, labels map[string]string, selected string) []option {
 	options := make([]option, 0, len(counts))
 	for value, count := range counts {
@@ -327,34 +304,6 @@ func countedOptions(counts map[string]int, labels map[string]string, selected st
 		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Label, b.Label))
 	})
 	return options
-}
-
-// newDetailRow describes detail for a findings page.
-func newDetailRow(detail posture.Detail, names map[string]string) detailRow {
-	component := names[detail.ComponentPurl]
-	if component == "" {
-		component = detail.Component
-	}
-	row := detailRow{
-		ID:             detail.ID,
-		URL:            osvURL(detail.ID),
-		Severity:       detail.Severity.String(),
-		Status:         detail.Status.String(),
-		StatusClass:    findingStatusClass(detail.Status),
-		Component:      component,
-		Package:        detail.Package,
-		PackageType:    detail.PackageType,
-		Recommendation: detail.Recommendation,
-		Tool:           detail.Scanner,
-	}
-	if detail.Statement != nil {
-		row.Statement = string(detail.Statement.Status)
-		if detail.Statement.Justification != "" {
-			row.Statement += ": " + string(detail.Statement.Justification)
-		}
-		row.Source = detail.Statement.Source
-	}
-	return row
 }
 
 // findingStatusClass is a finding's status badge class.

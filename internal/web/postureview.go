@@ -22,11 +22,11 @@ type postureView struct {
 	Reason string
 	// Scan says which scanners made the published scan, and when.
 	Scan string
-	// Severities count the findings of each severity, most severe first,
-	// Failing those that fail the rule, Exempted those VEX exempts, and
-	// Total all of them: as the findings page counts them, one per
-	// vulnerability per affected package, so each count matches the list
-	// it links to.
+	// Severities count the vulnerabilities found at each severity, most
+	// severe first, Failing those that fail the rule somewhere, Exempted
+	// those VEX exempts somewhere, and Total all of them: as the findings
+	// page counts them, each vulnerability once, however many components
+	// it's in, so each count matches the list it links to.
 	Severities []posture.SeverityCount
 	Failing    int
 	Exempted   int
@@ -56,19 +56,14 @@ func newPostureView(judged *posture.Posture, pkg *catalog.Package) *postureView 
 		Reason:      judged.Reason,
 		Scan:        scanSummary(judged),
 		Severities:  countSeverities(judged.Details),
-		Total:       len(judged.Details),
+		Total:       distinctVulnerabilities(judged.Details),
 		FindingsURL: findings,
 		FailingURL:  findings + "?status=" + posture.Failing.Key(),
 		ExemptedURL: findings + "?status=" + posture.Exempted.Key(),
 	}
-	for _, detail := range judged.Details {
-		if detail.Status == posture.Failing {
-			view.Failing++
-		}
-		if detail.Status == posture.Exempted {
-			view.Exempted++
-		}
-	}
+	statuses := vulnerabilitiesBy(judged.Details, func(detail posture.Detail) string { return detail.Status.Key() })
+	view.Failing = statuses[posture.Failing.Key()]
+	view.Exempted = statuses[posture.Exempted.Key()]
 	for _, component := range judged.Unscanned {
 		name := names[component.PackageURL]
 		if name == "" {
@@ -79,21 +74,19 @@ func newPostureView(judged *posture.Posture, pkg *catalog.Package) *postureView 
 	return view
 }
 
-// countSeverities counts details by severity, most severe first, leaving
-// out severities none has.
+// countSeverities counts the vulnerabilities in details found at each
+// severity, most severe first, leaving out severities none has.
 func countSeverities(details []posture.Detail) []posture.SeverityCount {
-	counts := map[security.Severity]int{}
-	for _, detail := range details {
-		counts[detail.Severity]++
-	}
+	counts := vulnerabilitiesBy(details, func(detail posture.Detail) string { return detail.Severity.String() })
 	var counted []posture.SeverityCount
 	for _, severity := range severityOrder {
-		if counts[severity] == 0 {
+		count := counts[severity.String()]
+		if count == 0 {
 			continue
 		}
 		entry := posture.SeverityCount{
 			Severity: severity,
-			Count:    counts[severity],
+			Count:    count,
 		}
 		counted = append(counted, entry)
 	}

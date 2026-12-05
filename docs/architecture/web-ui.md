@@ -83,12 +83,17 @@ evaluation fails it, **Below threshold** if not, and **Not judged**
 where no rule can fail the package. Its severity is
 `security.SeverityOf`, the gate's own.
 
-A package's page sums these up: its findings by severity, how many fail
-and how many VEX exempts, each linking to its **findings page**
-(`/findings/<repository>@<digest>`), which lists them, filtered by
-severity, status, tool, component, package type, or a search of IDs and
-packages, from its query, 200 at a time. Every count is of findings, so
-each matches the list it links to.
+A package's **findings page** (`/findings/<repository>@<digest>`)
+filters these by severity, status, tool, component, package type, or a
+search of IDs and packages, from its query, then groups what's left by
+vulnerability, 200 at a time. A vulnerability takes its worst status
+and highest severity among its findings, lists the components and
+packages they're in, and shows only recommendations that offer a fix
+(`fixAdvice`), not grype's note that none will come. The package's page
+sums them up: its vulnerabilities by severity, how many fail and how
+many VEX exempts, each linking to the findings page filtered to it.
+Every count, on both pages and in the filter's options, is of distinct
+vulnerabilities, so each matches the list it links to.
 
 ## Signatures and provenance
 

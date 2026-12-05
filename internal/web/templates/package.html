@@ -40,12 +40,12 @@
     <p>The scan finds no vulnerabilities.</p>
     {{end}}
     <ul class="tallies">
-      {{if .Failing}}<li><a href="{{.FailingURL}}"><strong class="error">{{plural .Failing "finding fails" "findings fail"}}</strong> the rule</a></li>{{end}}
-      {{if .Exempted}}<li><a href="{{.ExemptedURL}}">{{plural .Exempted "finding" "findings"}} exempted by VEX</a></li>{{end}}
+      {{if .Failing}}<li><a href="{{.FailingURL}}"><strong class="error">{{plural .Failing "vulnerability fails" "vulnerabilities fail"}}</strong> the rule</a></li>{{end}}
+      {{if .Exempted}}<li><a href="{{.ExemptedURL}}">{{plural .Exempted "vulnerability" "vulnerabilities"}} exempted by VEX</a></li>{{end}}
       {{if .Unscanned}}<li>No report of: {{range $index, $name := .Unscanned}}{{if $index}}, {{end}}{{$name}}{{end}}</li>{{end}}
     </ul>
   </div>
-  {{if .Total}}<p><a class="button" href="{{.FindingsURL}}">View all {{plural .Total "finding" "findings"}}</a></p>{{end}}
+  {{if .Total}}<p><a class="button" href="{{.FindingsURL}}">View all {{plural .Total "vulnerability" "vulnerabilities"}}</a></p>{{end}}
   {{end}}
   <p class="muted">This judges the scan published with the package. When a rule asks it to, <code>bomify pull</code> scans the package afresh instead.</p>
   {{end}}

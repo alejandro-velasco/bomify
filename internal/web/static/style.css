@@ -428,6 +428,16 @@ table.findings td {
   vertical-align: top;
 }
 
+ul.affected {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+ul.affected li + li {
+  margin-top: 0.4rem;
+}
+
 nav.pages {
   display: flex;
   justify-content: space-between;

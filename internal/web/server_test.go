@@ -297,9 +297,9 @@ func TestPackagePageShowsItsSecurityPosture(t *testing.T) {
 		"fails it on any vulnerability of high severity or above",
 		"Published scan by grype",
 		`href="/findings/` + pinned + `?severity=high"><span class="severity high">1</span> high</a>`,
-		`href="/findings/` + pinned + `?status=failing"><strong class="error">1 finding fails</strong> the rule</a>`,
+		`href="/findings/` + pinned + `?status=failing"><strong class="error">1 vulnerability fails</strong> the rule</a>`,
 		`href="/findings/` + pinned + `?severity=medium"><span class="severity medium">1</span> medium</a>`,
-		`href="/findings/` + pinned + `">View all 3 findings</a>`,
+		`href="/findings/` + pinned + `">View all 3 vulnerabilities</a>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("package page lacks %q:\n%s", want, body)
@@ -538,21 +538,21 @@ func TestFindingsPageFilters(t *testing.T) {
 		summary string
 	}{
 		{
-			name:    "every finding, most severe first",
+			name:    "every vulnerability, most severe first",
 			want:    []string{"CVE-2026-0001", "CVE-2026-0003", "CVE-2026-0002"},
-			summary: "Showing 1–3 of 3 findings.",
+			summary: "Showing 1–3 of 3 vulnerabilities.",
 		},
 		{
 			name:    "by severity",
 			query:   "severity=high&severity=medium",
 			want:    []string{"CVE-2026-0001", "CVE-2026-0003"},
-			summary: "Showing 1–2 of 2 findings, filtered from 3.",
+			summary: "Showing 1–2 of 2 vulnerabilities, filtered from 3.",
 		},
 		{
 			name:    "by status",
 			query:   "status=failing",
 			want:    []string{"CVE-2026-0001"},
-			summary: "Showing 1–1 of 1 finding, filtered from 3.",
+			summary: "Showing 1–1 of 1 vulnerability, filtered from 3.",
 		},
 		{
 			name:  "by component",
@@ -572,7 +572,7 @@ func TestFindingsPageFilters(t *testing.T) {
 		{
 			name:    "nothing matching",
 			query:   "severity=critical",
-			summary: "No findings match the filter, of 3.",
+			summary: "No vulnerabilities match the filter, of 3.",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {

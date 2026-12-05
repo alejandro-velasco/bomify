@@ -88,7 +88,7 @@ Open a tag on a repository's page. Its page shows:
 | Section | What it says |
 | --- | --- |
 | **Pull** | The command pulling the package, pinned by digest, and its download. |
-| **Security** | Pass or Fail against the matching rule, with a summary of the published scan: its findings by severity, how many fail the rule, how many VEX exempts, and the components it has no report of, each linking to its findings. **No reports** means there's no published scan, or none a trust rule can verify. |
+| **Security** | Pass or Fail against the matching rule, with a summary of the published scan: its vulnerabilities by severity, how many fail the rule, how many VEX exempts, and the components it has no report of, each linking to its findings. **No reports** means there's no published scan, or none a trust rule can verify. |
 | **Signatures** | Each of the matching trust rule's signers, with the identity it verified, such as a keyless certificate's workflow, or why it didn't, and whether enough did. Then the build provenance: who attested it, and what built the package, where, and when. |
 | **Components** | Each component's version, type, platform, and size, the command pulling it with its own tool (`docker pull`, `helm pull`, or `oras pull`), and its download. |
 
@@ -102,17 +102,22 @@ and signature status too.
 ## 4. Look into its findings
 
 A package's **findings** page lists every vulnerability its published
-scan finds, one per affected package inside each component, most severe
-first: its severity, how the rule judges it (**Failing**, **Exempted by
-VEX** with the statement that says so, **Below threshold**, or **Not
-judged** where no rule applies), the component and package it's in, the
-fix the scanner suggests, and the scanner that found it.
+scan finds, once each, most severe first:
+
+- its severity;
+- how the rule judges it: **Failing**, **Exempted by VEX**, **Below
+  threshold**, or **Not judged** where no rule applies. One found in
+  several places takes the worst;
+- its **affected components**, each with the packages inside it that
+  have it, and the VEX statement where VEX exempts it there;
+- the fix the scanner offers, or `-` if it offers none;
+- the scanners that found it.
 
 Filter it, from the top of the page, by severity, status, tool,
 component, and package type, such as `deb` or `golang`, or search by
-vulnerability ID or package name. Each option shows how many findings
-have it. A filtered page's address keeps its filter, so it can be
-shared.
+vulnerability ID or package name. Each option shows how many
+vulnerabilities have it. A filtered page's address keeps its filter, so
+it can be shared.
 
 ## 5. Download a package
 
