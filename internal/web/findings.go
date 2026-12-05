@@ -118,15 +118,14 @@ func anyOf(values []string, value string) bool {
 	return len(values) == 0 || slices.Contains(values, value)
 }
 
-// facet is one field a findings page's filter offers, as checkboxes:
-// Name is its query parameter. A Dropdown facet's checkboxes are in a
-// dropdown, which Summary labels with what's checked.
+// facet is one field a findings page's filter offers, as a dropdown of
+// checkboxes, which Summary labels with what's checked: Name is its query
+// parameter.
 type facet struct {
-	Name     string
-	Legend   string
-	Dropdown bool
-	Summary  string
-	Options  []option
+	Name    string
+	Legend  string
+	Summary string
+	Options []option
 }
 
 // option is one value a findings page's filter offers, with how many
@@ -302,10 +301,10 @@ func facets(details []posture.Detail, filter findingsFilter, names map[string]st
 
 	all := []facet{
 		{Name: "severity", Legend: "Severity", Options: severities},
-		{Name: "status", Legend: "Status", Dropdown: true, Options: statuses},
-		{Name: "tool", Legend: "Tool", Dropdown: true, Options: tools},
-		{Name: "component", Legend: "Component", Dropdown: true, Options: components},
-		{Name: "type", Legend: "Package type", Dropdown: true, Options: types},
+		{Name: "status", Legend: "Status", Options: statuses},
+		{Name: "tool", Legend: "Tool", Options: tools},
+		{Name: "component", Legend: "Component", Options: components},
+		{Name: "type", Legend: "Package type", Options: types},
 	}
 	var offered []facet
 	for _, field := range all {

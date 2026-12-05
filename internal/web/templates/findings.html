@@ -11,8 +11,7 @@
 {{end}}
 
 <form class="filters" method="get" action="{{.ResetURL}}">
-  {{range .Facets}}{{$name := .Name}}
-  {{if .Dropdown}}
+  {{range .Facets}}
   <div class="field">
     <span class="field-label" aria-hidden="true">{{.Legend}}</span>
     <details class="dropdown">
@@ -23,12 +22,6 @@
       </fieldset>
     </details>
   </div>
-  {{else}}
-  <fieldset class="row">
-    <legend>{{.Legend}}</legend>
-    {{template "checks" .}}
-  </fieldset>
-  {{end}}
   {{end}}
   <label>Search
     <input type="search" name="q" value="{{.Filter.Query}}" placeholder="ID or package">

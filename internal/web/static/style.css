@@ -365,16 +365,6 @@ form.filters {
   border-radius: 6px;
 }
 
-form.filters fieldset.row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  margin: 0;
-  padding: 0;
-  border: none;
-  flex-basis: 100%;
-}
-
 form.filters .field {
   display: flex;
   flex-direction: column;
@@ -443,14 +433,9 @@ details.dropdown > fieldset {
   box-shadow: 0 6px 16px rgb(0 0 0 / 0.15);
 }
 
-form.filters legend,
 form.filters label {
   color: var(--muted);
   font-size: 0.85rem;
-}
-
-form.filters legend {
-  margin-bottom: 0.25rem;
 }
 
 form.filters label:not(.check) {
