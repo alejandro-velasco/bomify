@@ -529,6 +529,7 @@ func TestCopyScriptIsServed(t *testing.T) {
 
 func TestFindingsPageFilters(t *testing.T) {
 	server, pinned, cliPurl := scannedServer(t)
+	toolPurl := webtest.Generic("tool", "1").PackageURL
 	page := "/findings/" + pinned
 
 	for _, test := range []struct {
@@ -555,8 +556,19 @@ func TestFindingsPageFilters(t *testing.T) {
 			summary: "Showing 1–1 of 1 vulnerability, filtered from 3.",
 		},
 		{
+			name:    "by any of several statuses",
+			query:   "status=failing&status=below",
+			want:    []string{"CVE-2026-0001", "CVE-2026-0003", "CVE-2026-0002"},
+			summary: "Showing 1–3 of 3 vulnerabilities.",
+		},
+		{
 			name:  "by component",
 			query: "component=" + url.QueryEscape(cliPurl),
+			want:  []string{"CVE-2026-0003"},
+		},
+		{
+			name:  "by several fields, each by any of its values",
+			query: "component=" + url.QueryEscape(cliPurl) + "&component=" + url.QueryEscape(toolPurl) + "&severity=high&severity=medium&status=below",
 			want:  []string{"CVE-2026-0003"},
 		},
 		{
@@ -612,10 +624,11 @@ func TestFindingsPageOffersEachFiltersValuesWithCounts(t *testing.T) {
 	for _, want := range []string{
 		`<input type="checkbox" name="severity" value="high" checked> <span class="severity high">high</span> <span class="muted">1</span>`,
 		`<input type="checkbox" name="severity" value="medium"> <span class="severity medium">medium</span> <span class="muted">1</span>`,
-		`<option value="failing">Failing (1)</option>`,
-		`<option value="below">Below threshold (2)</option>`,
-		`<option value="grype">grype (3)</option>`,
-		`<option value="generic">generic (3)</option>`,
+		`<input type="checkbox" name="status" value="failing"> <span>Failing</span> <span class="muted">1</span>`,
+		`<input type="checkbox" name="status" value="below"> <span>Below threshold</span> <span class="muted">2</span>`,
+		`<input type="checkbox" name="tool" value="grype"> <span>grype</span> <span class="muted">3</span>`,
+		`<input type="checkbox" name="type" value="generic"> <span>generic</span> <span class="muted">3</span>`,
+		`<input type="checkbox" name="component" value="pkg:generic/tool@1"> <span>tool</span> <span class="muted">2</span>`,
 		`<a href="https://osv.dev/vulnerability/CVE-2026-0001">CVE-2026-0001</a>`,
 	} {
 		if !strings.Contains(body, want) {

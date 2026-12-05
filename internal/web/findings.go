@@ -30,14 +30,16 @@ var severityOrder = []security.Severity{
 }
 
 // findingsFilter is what a findings page is filtered to, from its query:
-// severity (repeatable), tool, status, component, type, and q, a search
-// of IDs and packages. An empty field filters nothing.
+// severity, status, tool, component, and type, each repeatable, and q, a
+// search of IDs and packages. A finding passes a field with any of its
+// values, and the filter if it passes every field. An empty field
+// filters nothing.
 type findingsFilter struct {
 	Severities []string
-	Tool       string
-	Status     string
-	Component  string
-	Type       string
+	Statuses   []string
+	Tools      []string
+	Components []string
+	Types      []string
 	Query      string
 	Page       int
 }
@@ -50,10 +52,10 @@ func parseFindingsFilter(query url.Values) findingsFilter {
 	}
 	filter := findingsFilter{
 		Severities: query["severity"],
-		Tool:       query.Get("tool"),
-		Status:     query.Get("status"),
-		Component:  query.Get("component"),
-		Type:       query.Get("type"),
+		Statuses:   query["status"],
+		Tools:      query["tool"],
+		Components: query["component"],
+		Types:      query["type"],
 		Query:      strings.TrimSpace(query.Get("q")),
 		Page:       page,
 	}
@@ -62,19 +64,19 @@ func parseFindingsFilter(query url.Values) findingsFilter {
 
 // matches reports whether detail passes the filter.
 func (f findingsFilter) matches(detail posture.Detail) bool {
-	if len(f.Severities) > 0 && !slices.Contains(f.Severities, detail.Severity.String()) {
+	if !anyOf(f.Severities, detail.Severity.String()) {
 		return false
 	}
-	if f.Tool != "" && detail.Scanner != f.Tool {
+	if !anyOf(f.Statuses, detail.Status.Key()) {
 		return false
 	}
-	if f.Status != "" && detail.Status.Key() != f.Status {
+	if !anyOf(f.Tools, detail.Scanner) {
 		return false
 	}
-	if f.Component != "" && detail.ComponentPurl != f.Component {
+	if !anyOf(f.Components, detail.ComponentPurl) {
 		return false
 	}
-	if f.Type != "" && detail.PackageType != f.Type {
+	if !anyOf(f.Types, detail.PackageType) {
 		return false
 	}
 	if f.Query != "" {
@@ -91,19 +93,19 @@ func (f findingsFilter) matches(detail posture.Detail) bool {
 // encode is the filter as a page's query, at page.
 func (f findingsFilter) encode(page int) string {
 	query := url.Values{}
-	for _, severity := range f.Severities {
-		query.Add("severity", severity)
-	}
-	for name, value := range map[string]string{
-		"tool":      f.Tool,
-		"status":    f.Status,
-		"component": f.Component,
-		"type":      f.Type,
-		"q":         f.Query,
+	for name, values := range map[string][]string{
+		"severity":  f.Severities,
+		"status":    f.Statuses,
+		"tool":      f.Tools,
+		"component": f.Components,
+		"type":      f.Types,
 	} {
-		if value != "" {
-			query.Set(name, value)
+		for _, value := range values {
+			query.Add(name, value)
 		}
+	}
+	if f.Query != "" {
+		query.Set("q", f.Query)
 	}
 	if page > 1 {
 		query.Set("page", strconv.Itoa(page))
@@ -111,11 +113,25 @@ func (f findingsFilter) encode(page int) string {
 	return query.Encode()
 }
 
+// anyOf reports whether value is one of values, or values is empty.
+func anyOf(values []string, value string) bool {
+	return len(values) == 0 || slices.Contains(values, value)
+}
+
+// facet is one field a findings page's filter offers, as checkboxes:
+// Name is its query parameter.
+type facet struct {
+	Name    string
+	Legend  string
+	Options []option
+}
+
 // option is one value a findings page's filter offers, with how many
-// vulnerabilities have it.
+// vulnerabilities have it. Class styles its label, if it's set.
 type option struct {
 	Value    string
 	Label    string
+	Class    string
 	Count    int
 	Selected bool
 }
@@ -125,12 +141,9 @@ type findingsView struct {
 	Package *catalog.Package
 	Posture *postureView
 	Filter  findingsFilter
-	// The filter's options, each with how many vulnerabilities have it.
-	Severities []option
-	Tools      []option
-	Statuses   []option
-	Components []option
-	Types      []option
+	// Facets are the fields the filter offers, each value with how many
+	// vulnerabilities have it.
+	Facets []facet
 	// Rows are this page's vulnerabilities, First to Last of Matched, out
 	// of Total.
 	Rows    []vulnerabilityRow
@@ -204,7 +217,7 @@ func newFindingsView(pkg *catalog.Package, judged *posture.Posture, filter findi
 		Total:    distinctVulnerabilities(judged.Details),
 		ResetURL: address,
 	}
-	view.Severities, view.Tools, view.Statuses, view.Components, view.Types = facets(judged.Details, filter, names)
+	view.Facets = facets(judged.Details, filter, names)
 
 	var matched []posture.Detail
 	for _, detail := range judged.Details {
@@ -234,8 +247,8 @@ func newFindingsView(pkg *catalog.Package, judged *posture.Posture, filter findi
 
 // facets offers every value of each field the filter offers among
 // details, with how many vulnerabilities have it, marking the filter's
-// choices selected.
-func facets(details []posture.Detail, filter findingsFilter, names map[string]string) (severities, tools, statuses, components, types []option) {
+// choices selected, leaving out fields with no values.
+func facets(details []posture.Detail, filter findingsFilter, names map[string]string) []facet {
 	severityCounts := vulnerabilitiesBy(details, func(detail posture.Detail) string { return detail.Severity.String() })
 	statusCounts := vulnerabilitiesBy(details, func(detail posture.Detail) string { return detail.Status.Key() })
 	toolCounts := vulnerabilitiesBy(details, func(detail posture.Detail) string { return detail.Scanner })
@@ -251,6 +264,7 @@ func facets(details []posture.Detail, filter findingsFilter, names map[string]st
 		componentLabels[detail.ComponentPurl] = label
 	}
 
+	var severities []option
 	for _, severity := range severityOrder {
 		name := severity.String()
 		if severityCounts[name] == 0 {
@@ -259,11 +273,13 @@ func facets(details []posture.Detail, filter findingsFilter, names map[string]st
 		entry := option{
 			Value:    name,
 			Label:    name,
+			Class:    "severity " + name,
 			Count:    severityCounts[name],
 			Selected: slices.Contains(filter.Severities, name),
 		}
 		severities = append(severities, entry)
 	}
+	var statuses []option
 	for _, status := range posture.FindingStatuses {
 		key := status.Key()
 		if statusCounts[key] == 0 {
@@ -273,19 +289,34 @@ func facets(details []posture.Detail, filter findingsFilter, names map[string]st
 			Value:    key,
 			Label:    status.String(),
 			Count:    statusCounts[key],
-			Selected: filter.Status == key,
+			Selected: slices.Contains(filter.Statuses, key),
 		}
 		statuses = append(statuses, entry)
 	}
-	tools = countedOptions(toolCounts, nil, filter.Tool)
-	components = countedOptions(componentCounts, componentLabels, filter.Component)
-	types = countedOptions(typeCounts, nil, filter.Type)
-	return severities, tools, statuses, components, types
+	tools := countedOptions(toolCounts, nil, filter.Tools)
+	types := countedOptions(typeCounts, nil, filter.Types)
+	components := countedOptions(componentCounts, componentLabels, filter.Components)
+
+	all := []facet{
+		{Name: "severity", Legend: "Severity", Options: severities},
+		{Name: "status", Legend: "Status", Options: statuses},
+		{Name: "tool", Legend: "Tool", Options: tools},
+		{Name: "type", Legend: "Package type", Options: types},
+		{Name: "component", Legend: "Component", Options: components},
+	}
+	var offered []facet
+	for _, field := range all {
+		if len(field.Options) > 0 {
+			offered = append(offered, field)
+		}
+	}
+	return offered
 }
 
 // countedOptions offers each of counts' values, labeled by labels (or as
-// themselves), most vulnerabilities first, then by label.
-func countedOptions(counts map[string]int, labels map[string]string, selected string) []option {
+// themselves), most vulnerabilities first, then by label, marking those
+// in selected.
+func countedOptions(counts map[string]int, labels map[string]string, selected []string) []option {
 	options := make([]option, 0, len(counts))
 	for value, count := range counts {
 		label := labels[value]
@@ -296,7 +327,7 @@ func countedOptions(counts map[string]int, labels map[string]string, selected st
 			Value:    value,
 			Label:    label,
 			Count:    count,
-			Selected: value == selected,
+			Selected: slices.Contains(selected, value),
 		}
 		options = append(options, entry)
 	}

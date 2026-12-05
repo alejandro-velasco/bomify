@@ -11,41 +11,13 @@
 {{end}}
 
 <form class="filters" method="get" action="{{.ResetURL}}">
-  {{if .Severities}}
+  {{range .Facets}}{{$name := .Name}}
   <fieldset>
-    <legend>Severity</legend>
-    {{range .Severities}}<label class="check"><input type="checkbox" name="severity" value="{{.Value}}"{{if .Selected}} checked{{end}}> <span class="severity {{.Value}}">{{.Label}}</span> <span class="muted">{{count .Count}}</span></label>
+    <legend>{{.Legend}}</legend>
+    {{range .Options}}<label class="check"><input type="checkbox" name="{{$name}}" value="{{.Value}}"{{if .Selected}} checked{{end}}> <span{{if .Class}} class="{{.Class}}"{{end}}>{{.Label}}</span> <span class="muted">{{count .Count}}</span></label>
     {{end}}
   </fieldset>
   {{end}}
-  <label>Status
-    <select name="status">
-      <option value="">Any</option>
-      {{range .Statuses}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}} ({{count .Count}})</option>
-      {{end}}
-    </select>
-  </label>
-  <label>Tool
-    <select name="tool">
-      <option value="">Any</option>
-      {{range .Tools}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}} ({{count .Count}})</option>
-      {{end}}
-    </select>
-  </label>
-  <label>Component
-    <select name="component">
-      <option value="">Any</option>
-      {{range .Components}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}} ({{count .Count}})</option>
-      {{end}}
-    </select>
-  </label>
-  <label>Package type
-    <select name="type">
-      <option value="">Any</option>
-      {{range .Types}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}} ({{count .Count}})</option>
-      {{end}}
-    </select>
-  </label>
   <label>Search
     <input type="search" name="q" value="{{.Filter.Query}}" placeholder="ID or package">
   </label>

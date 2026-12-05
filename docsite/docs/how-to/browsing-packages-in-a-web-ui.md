@@ -115,8 +115,9 @@ scan finds, once each, most severe first:
 
 Filter it, from the top of the page, by severity, status, tool,
 component, and package type, such as `deb` or `golang`, or search by
-vulnerability ID or package name. Each option shows how many
-vulnerabilities have it. A filtered page's address keeps its filter, so
+vulnerability ID or package name. Check several values of one filter to
+see vulnerabilities with any of them; each filter you use narrows the
+list further. Each value shows how many vulnerabilities have it. A filtered page's address keeps its filter, so
 it can be shared.
 
 ## 5. Download a package

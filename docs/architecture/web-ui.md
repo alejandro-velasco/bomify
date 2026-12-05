@@ -84,8 +84,9 @@ where no rule can fail the package. Its severity is
 `security.SeverityOf`, the gate's own.
 
 A package's **findings page** (`/findings/<repository>@<digest>`)
-filters these by severity, status, tool, component, package type, or a
-search of IDs and packages, from its query, then groups what's left by
+filters these by severity, status, tool, component, and package type,
+each to any of the values its query repeats, and by a search of IDs and
+packages, then groups what's left by
 vulnerability, 200 at a time. A vulnerability takes its worst status
 and highest severity among its findings, lists the components and
 packages they're in, and shows only recommendations that offer a fix

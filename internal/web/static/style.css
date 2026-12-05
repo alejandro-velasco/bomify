@@ -396,7 +396,6 @@ form.filters label.check {
   font-size: 0.9rem;
 }
 
-form.filters select,
 form.filters input[type="search"],
 form.filters button {
   font: inherit;
@@ -405,10 +404,6 @@ form.filters button {
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 0.3rem 0.5rem;
-}
-
-form.filters select {
-  max-width: 18rem;
 }
 
 form.filters .actions {
@@ -426,6 +421,10 @@ form.filters button {
 
 table.findings td {
   vertical-align: top;
+}
+
+table.findings td:first-child {
+  white-space: nowrap;
 }
 
 ul.affected {
