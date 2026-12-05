@@ -31,7 +31,9 @@ registry. `catalog.Catalog` opens each with `repository.New`
   name signatures and reports, not packages. Each is resolved, and its
   index read for its `org.opencontainers.image.created`, up to eight at
   once. A tag naming something else, such as an image, is marked
-  `ErrNotPackage`. The list is cached for `--tag-ttl`, since tags move.
+  `ErrNotPackage`. A repository the registry doesn't know, as one
+  nothing has been pushed to yet, has no tags. The list is cached for
+  `--tag-ttl`, since tags move.
 - **Packages** (`Catalog.Package`): read by digest with
   `transfer.FetchPackage`, `pull.Components`, and the SBOM's
   `metadata.component`, and cached for as long as the server runs, since
@@ -71,9 +73,30 @@ The difference from pull: pull's gate scans afresh, and never trusts a
 published scan. The page judges the published one, and says so.
 
 A package with no rule, or a rule with no failing condition, is
-**No rule**. One with no usable scan is **No reports**, with why. Either
-way the page counts everything the scan finds by severity
-(`security.Gate{FailOn: SeverityInfo}`).
+**No rule**. One with no usable scan is **No reports**, with why.
+
+The posture also lists every finding (`posture.Detail`): one per
+vulnerability, scanner, and package a report says it affects (a
+report's `affects` refs, resolved against the packages it unpacked its
+component into), with the scanner's recommendation. Each is judged with
+the same evaluations: **Exempted** if VEX exempts it at any severity
+(`security.Gate{FailOn: SeverityInfo}`), **Failing** if the rule's
+evaluation fails it, **Below threshold** if not, and **Not judged**
+where no rule can fail the package. Its severity is
+`security.SeverityOf`, the gate's own.
+
+A package's **findings page** (`/findings/<repository>@<digest>`)
+filters these by severity, status, tool, component, and package type,
+each to any of the values its query repeats, and by a search of IDs and
+packages, then groups what's left by
+vulnerability, 200 at a time. A vulnerability takes its worst status
+and highest severity among its findings, lists the components and
+packages they're in, and shows only recommendations that offer a fix
+(`fixAdvice`), not grype's note that none will come. The package's page
+sums them up: its vulnerabilities by severity, how many fail and how
+many VEX exempts, each linking to the findings page filtered to it.
+Every count, on both pages and in the filter's options, is of distinct
+vulnerabilities, so each matches the list it links to.
 
 ## Signatures and provenance
 
@@ -101,9 +124,14 @@ includes `stamp.Rules`, when `conf/scan.json`, `conf/trust.json`, and
 the `vex/` and `keys/` indexes last changed, so changing a rule judges a
 package again on its next request.
 
-A repository's page shows a package's status only once it's been judged
-(`Evaluator.Cached`). Judging every package it lists, each a scan to
-read and signatures to verify, which runs plugins, would make it slow.
+The home page lists every served repository's tags in one table,
+filtered by repository, security, signatures, or a search, from its
+query, 200 at a time; `/r/<repository>` redirects to it filtered to that
+repository. It shows, and filters by, a package's status only once it's
+been judged (`Evaluator.Cached`), and **Not checked** until then.
+Judging every package it lists, each a scan to read and signatures to
+verify, which runs plugins, would make it slow. A repository it can't
+list is named at the top; if it can list none, it's a 502.
 
 ## Downloads
 

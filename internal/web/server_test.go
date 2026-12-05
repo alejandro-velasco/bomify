@@ -3,15 +3,19 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
+	"github.com/opencontainers/go-digest"
 
 	"github.com/platform-tooling/bomify/internal/layout"
 	"github.com/platform-tooling/bomify/internal/oci/save"
@@ -104,16 +108,13 @@ func TestRoutes(t *testing.T) {
 			path:        "/",
 			wantStatus:  http.StatusOK,
 			wantType:    "text/html",
-			wantContent: []string{`href="/r/registry.example.com/team/app"`, "Experimental"},
-		},
-		{
-			path:       "/r/" + webtest.Repository,
-			wantStatus: http.StatusOK,
-			wantType:   "text/html",
 			wantContent: []string{
+				"Experimental",
+				`<a class="quiet" href="/?repository=registry.example.com%2Fteam%2Fapp">registry.example.com/team/app</a>`,
 				`<a href="/p/registry.example.com/team/app@sha256:` + digest + `">1.0</a>`,
 				digest[:shortDigestLength],
 				"2026-03-04 05:06 UTC",
+				`<input type="checkbox" name="repository" value="registry.example.com/team/app"> <span>registry.example.com/team/app</span> <span class="muted">1</span>`,
 			},
 		},
 		{
@@ -164,6 +165,17 @@ func TestRoutes(t *testing.T) {
 			wantStatus:  http.StatusOK,
 			wantType:    "text/css",
 			wantContent: []string{".badge.experimental"},
+		},
+		{
+			path:        "/static/logo-mark.svg",
+			wantStatus:  http.StatusOK,
+			wantType:    "image/svg+xml",
+			wantContent: []string{"bomify: a document marked B"},
+		},
+		{
+			path:       "/static/favicon.png",
+			wantStatus: http.StatusOK,
+			wantType:   "image/png",
 		},
 	} {
 		t.Run(test.path, func(t *testing.T) {
@@ -227,11 +239,62 @@ func TestEveryResponseSetsSecurityHeaders(t *testing.T) {
 	}
 }
 
+func TestARepositoryPageIsThePackagesFilteredToIt(t *testing.T) {
+	server, _ := newTestServer(t)
+
+	status, header, _ := get(t, server, "/r/"+webtest.Repository)
+
+	want := "/?repository=registry.example.com%2Fteam%2Fapp"
+	if status != http.StatusFound || header.Get("Location") != want {
+		t.Errorf("got %d to %q, want %d to %q", status, header.Get("Location"), http.StatusFound, want)
+	}
+}
+
+func TestPackagesPageFilters(t *testing.T) {
+	server, pinned, _ := scannedServer(t)
+	// Judge the package, so its security shows.
+	get(t, server, "/p/"+pinned)
+
+	for _, test := range []struct {
+		name  string
+		query string
+		want  bool
+	}{
+		{name: "everything", want: true},
+		{name: "by repository", query: "repository=" + url.QueryEscape(webtest.Repository), want: true},
+		{name: "by another repository", query: "repository=registry.example.com%2Fother", want: false},
+		{name: "by any of several securities", query: "security=fail&security=pass", want: true},
+		{name: "by security it lacks", query: "security=pass", want: false},
+		{name: "by signatures", query: "signatures=unsigned", want: true},
+		{name: "by search of tags", query: "q=1.0", want: true},
+		{name: "by search matching nothing", query: "q=nope", want: false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, _, body := get(t, server, "/?"+test.query)
+			listed := strings.Contains(body, `<a href="/p/`+pinned+`">1.0</a>`)
+			if listed != test.want {
+				t.Errorf("listed = %t, want %t:\n%s", listed, test.want, body)
+			}
+		})
+	}
+
+	_, _, body := get(t, server, "/?security=fail")
+	for _, want := range []string{
+		`<summary aria-label="Security: Fail">Fail</summary>`,
+		`<input type="checkbox" name="security" value="fail" checked> <span>Fail</span> <span class="muted">1</span>`,
+		"Showing 1–1 of 1 package.",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("packages page lacks %q:\n%s", want, body)
+		}
+	}
+}
+
 func TestRepositoryThatCannotBeReadIsABadGateway(t *testing.T) {
 	open := func(string) (catalog.Repository, error) { return nil, errors.New("registry unreachable") }
 	server := startServer(t, open, t.TempDir())
 
-	status, _, body := get(t, server, "/r/"+webtest.Repository)
+	status, _, body := get(t, server, "/")
 
 	if status != http.StatusBadGateway {
 		t.Errorf("status = %d, want %d", status, http.StatusBadGateway)
@@ -241,23 +304,35 @@ func TestRepositoryThatCannotBeReadIsABadGateway(t *testing.T) {
 	}
 }
 
-func TestPackagePageShowsItsSecurityPosture(t *testing.T) {
+// scannedServer serves a package of two components, tool and cli, with
+// a published scan finding a high and a low vulnerability in tool and a
+// medium one in cli, judged by a rule failing on high. It returns the
+// server, the package's pinned reference, and cli's purl.
+func scannedServer(t *testing.T) (*httptest.Server, string, string) {
+	t.Helper()
 	store := webtest.NewStore(t)
 	tool := webtest.Generic("tool", "1")
+	cli := webtest.Generic("cli", "2")
 	pkg := webtest.Package{
 		Name:       "app",
 		Version:    "1.0",
-		Components: []cdx.Component{tool},
+		Components: []cdx.Component{tool, cli},
 	}
 	desc := webtest.Push(t, store, "1.0", pkg)
 	reports := map[string][]webtest.Vulnerability{
-		tool.PackageURL: {{ID: "CVE-2026-0001", Severity: cdx.SeverityHigh}},
+		tool.PackageURL: {
+			{ID: "CVE-2026-0001", Severity: cdx.SeverityHigh},
+			{ID: "CVE-2026-0002", Severity: cdx.SeverityLow},
+		},
+		cli.PackageURL: {
+			{ID: "CVE-2026-0003", Severity: cdx.SeverityMedium},
+		},
 	}
 	webtest.AttachReports(t, store, desc, pkg.Components, reports)
 	dataDir := t.TempDir()
 	rule := security.Rule{
 		Scanners: []string{webtest.Scanner},
-		FailOn:   "low",
+		FailOn:   "high",
 	}
 	if err := security.SetRule(dataDir, rule); err != nil {
 		t.Fatalf("SetRule: %v", err)
@@ -265,29 +340,39 @@ func TestPackagePageShowsItsSecurityPosture(t *testing.T) {
 	registry := webtest.Registry{Store: store}
 	open := func(string) (catalog.Repository, error) { return registry, nil }
 	server := startServer(t, open, dataDir)
-	packagePath := "/p/" + webtest.Repository + "@" + desc.Digest.String()
+	return server, webtest.Repository + "@" + desc.Digest.String(), cli.PackageURL
+}
 
-	status, _, body := get(t, server, packagePath)
+func TestPackagePageShowsItsSecurityPosture(t *testing.T) {
+	server, pinned, _ := scannedServer(t)
+
+	status, _, body := get(t, server, "/p/"+pinned)
 
 	if status != http.StatusOK {
 		t.Fatalf("status = %d, want %d:\n%s", status, http.StatusOK, body)
 	}
 	for _, want := range []string{
 		`<span class="badge status fail">Fail</span>`,
-		"fails it on any vulnerability of low severity or above",
+		"fails it on any vulnerability of high severity or above",
 		"Published scan by grype",
-		`<a href="https://osv.dev/vulnerability/CVE-2026-0001">CVE-2026-0001</a>`,
-		`<span class="severity high">1 high</span>`,
+		`href="/findings/` + pinned + `?severity=high"><span class="severity high">1</span> high</a>`,
+		`href="/findings/` + pinned + `?status=failing"><strong class="error">1 vulnerability fails</strong> the rule</a>`,
+		`href="/findings/` + pinned + `?severity=medium"><span class="severity medium">1</span> medium</a>`,
+		`href="/findings/` + pinned + `">View all 3 vulnerabilities</a>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("package page lacks %q:\n%s", want, body)
 		}
 	}
+	// The findings themselves are on the findings page.
+	if strings.Contains(body, "CVE-2026-0001") {
+		t.Errorf("package page lists findings, want only their summary:\n%s", body)
+	}
 
-	// Once judged, the repository's page shows it too.
-	_, _, listing := get(t, server, "/r/"+webtest.Repository)
+	// Once judged, the packages page shows it too.
+	_, _, listing := get(t, server, "/")
 	if !strings.Contains(listing, `<span class="badge status fail">Fail</span>`) {
-		t.Errorf("repository page lacks the package's judged status:\n%s", listing)
+		t.Errorf("packages page lacks the package's judged status:\n%s", listing)
 	}
 }
 
@@ -333,9 +418,9 @@ func TestPackagePageShowsWhoSignedIt(t *testing.T) {
 		}
 	}
 
-	_, _, listing := get(t, server, "/r/"+webtest.Repository)
+	_, _, listing := get(t, server, "/")
 	if !strings.Contains(listing, `<span class="badge status pass">Verified</span>`) {
-		t.Errorf("repository page lacks the package's verified signatures:\n%s", listing)
+		t.Errorf("packages page lacks the package's verified signatures:\n%s", listing)
 	}
 }
 
@@ -447,9 +532,9 @@ func TestADownloadThatFailsVerificationIsForbidden(t *testing.T) {
 
 func TestPackagePageLinksItsDownloads(t *testing.T) {
 	server, digest := newTestServer(t)
-	// The repository's page lists its tags, which the package's download
+	// The packages page lists its tags, which the package's download
 	// restores it as.
-	get(t, server, "/r/"+webtest.Repository)
+	get(t, server, "/")
 
 	_, _, body := get(t, server, "/p/"+webtest.Repository+"@sha256:"+digest)
 
@@ -498,5 +583,186 @@ func TestCopyScriptIsServed(t *testing.T) {
 	}
 	if !strings.Contains(body, "navigator.clipboard") {
 		t.Errorf("copy.js lacks its clipboard code:\n%s", body)
+	}
+}
+
+func TestFindingsPageFilters(t *testing.T) {
+	server, pinned, cliPurl := scannedServer(t)
+	toolPurl := webtest.Generic("tool", "1").PackageURL
+	page := "/findings/" + pinned
+
+	for _, test := range []struct {
+		name    string
+		query   string
+		want    []string
+		summary string
+	}{
+		{
+			name:    "every vulnerability, most severe first",
+			want:    []string{"CVE-2026-0001", "CVE-2026-0003", "CVE-2026-0002"},
+			summary: "Showing 1–3 of 3 vulnerabilities.",
+		},
+		{
+			name:    "by severity",
+			query:   "severity=high&severity=medium",
+			want:    []string{"CVE-2026-0001", "CVE-2026-0003"},
+			summary: "Showing 1–2 of 2 vulnerabilities, filtered from 3.",
+		},
+		{
+			name:    "by status",
+			query:   "status=failing",
+			want:    []string{"CVE-2026-0001"},
+			summary: "Showing 1–1 of 1 vulnerability, filtered from 3.",
+		},
+		{
+			name:    "by any of several statuses",
+			query:   "status=failing&status=below",
+			want:    []string{"CVE-2026-0001", "CVE-2026-0003", "CVE-2026-0002"},
+			summary: "Showing 1–3 of 3 vulnerabilities.",
+		},
+		{
+			name:  "by component",
+			query: "component=" + url.QueryEscape(cliPurl),
+			want:  []string{"CVE-2026-0003"},
+		},
+		{
+			name:  "by several fields, each by any of its values",
+			query: "component=" + url.QueryEscape(cliPurl) + "&component=" + url.QueryEscape(toolPurl) + "&severity=high&severity=medium&status=below",
+			want:  []string{"CVE-2026-0003"},
+		},
+		{
+			name:  "by tool and package type",
+			query: "tool=" + webtest.Scanner + "&type=generic&status=below",
+			want:  []string{"CVE-2026-0003", "CVE-2026-0002"},
+		},
+		{
+			name:  "by search",
+			query: "q=0002",
+			want:  []string{"CVE-2026-0002"},
+		},
+		{
+			name:    "nothing matching",
+			query:   "severity=critical",
+			summary: "No vulnerabilities match the filter, of 3.",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			path := page
+			if test.query != "" {
+				path += "?" + test.query
+			}
+			status, _, body := get(t, server, path)
+			if status != http.StatusOK {
+				t.Fatalf("status = %d:\n%s", status, body)
+			}
+
+			var listed []string
+			for _, id := range []string{"CVE-2026-0001", "CVE-2026-0002", "CVE-2026-0003"} {
+				if index := strings.Index(body, ">"+id+"</a>"); index >= 0 {
+					listed = append(listed, id)
+				}
+			}
+			slices.SortFunc(listed, func(a, b string) int {
+				return strings.Index(body, ">"+a+"</a>") - strings.Index(body, ">"+b+"</a>")
+			})
+			if strings.Join(listed, ",") != strings.Join(test.want, ",") {
+				t.Errorf("listed %v, want %v", listed, test.want)
+			}
+			if test.summary != "" && !strings.Contains(body, test.summary) {
+				t.Errorf("page lacks %q:\n%s", test.summary, body)
+			}
+		})
+	}
+}
+
+func TestFindingsPageOffersEachFiltersValuesWithCounts(t *testing.T) {
+	server, pinned, _ := scannedServer(t)
+
+	_, _, body := get(t, server, "/findings/"+pinned+"?severity=high")
+
+	for _, want := range []string{
+		`<input type="checkbox" name="severity" value="high" checked> <span class="severity high">high</span> <span class="muted">1</span>`,
+		`<input type="checkbox" name="severity" value="medium"> <span class="severity medium">medium</span> <span class="muted">1</span>`,
+		`<input type="checkbox" name="status" value="failing"> <span>Failing</span> <span class="muted">1</span>`,
+		`<input type="checkbox" name="status" value="below"> <span>Below threshold</span> <span class="muted">2</span>`,
+		`<input type="checkbox" name="tool" value="grype"> <span>grype</span> <span class="muted">3</span>`,
+		`<input type="checkbox" name="type" value="generic"> <span>generic</span> <span class="muted">3</span>`,
+		`<input type="checkbox" name="component" value="pkg:generic/tool@1"> <span>tool</span> <span class="muted">2</span>`,
+		`<a href="https://osv.dev/vulnerability/CVE-2026-0001">CVE-2026-0001</a>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("findings page lacks %q:\n%s", want, body)
+		}
+	}
+}
+
+func TestFindingsPageDropdownsSayWhatsChecked(t *testing.T) {
+	server, pinned, _ := scannedServer(t)
+
+	_, _, body := get(t, server, "/findings/"+pinned+"?status=failing&status=below&tool="+webtest.Scanner)
+
+	for _, want := range []string{
+		`<summary aria-label="Status: 2 selected">2 selected</summary>`,
+		`<summary aria-label="Tool: grype">grype</summary>`,
+		`<summary aria-label="Component: Any">Any</summary>`,
+		`<input type="checkbox" name="status" value="failing" checked>`,
+		`<input type="checkbox" name="status" value="below" checked>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("findings page lacks %q:\n%s", want, body)
+		}
+	}
+}
+
+func TestFindingsPageForATagRedirectsKeepingItsFilter(t *testing.T) {
+	server, pinned, _ := scannedServer(t)
+
+	status, header, _ := get(t, server, "/findings/"+webtest.Repository+":1.0?status=failing")
+
+	want := "/findings/" + pinned + "?status=failing"
+	if status != http.StatusFound || header.Get("Location") != want {
+		t.Errorf("got %d to %q, want %d to %q", status, header.Get("Location"), http.StatusFound, want)
+	}
+}
+
+func TestFindingsPagesAPageAtATime(t *testing.T) {
+	pkg := &catalog.Package{
+		Repository: webtest.Repository,
+		Digest:     digest.Digest("sha256:" + strings.Repeat("a", 64)),
+	}
+	judged := &posture.Posture{}
+	for index := range 450 {
+		detail := posture.Detail{
+			ID:       fmt.Sprintf("CVE-2026-%04d", index),
+			Severity: security.SeverityHigh,
+			Scanner:  webtest.Scanner,
+		}
+		judged.Details = append(judged.Details, detail)
+	}
+
+	for _, test := range []struct {
+		page                   int
+		wantFirst, wantLast    int
+		wantPrevious, wantNext string
+	}{
+		{1, 1, 200, "", "page=2"},
+		{2, 201, 400, "/findings/" + pkg.Ref(), "page=3"},
+		{3, 401, 450, "page=2", ""},
+		// Past the last page, the last one.
+		{9, 401, 450, "page=2", ""},
+	} {
+		filter := findingsFilter{
+			Page: test.page,
+		}
+		view := newFindingsView(pkg, judged, filter)
+		if view.First != test.wantFirst || view.Last != test.wantLast || len(view.Rows) != test.wantLast-test.wantFirst+1 {
+			t.Errorf("page %d: rows %d–%d (%d), want %d–%d", test.page, view.First, view.Last, len(view.Rows), test.wantFirst, test.wantLast)
+		}
+		if !strings.Contains(view.PreviousURL, test.wantPrevious) || (test.wantPrevious == "") != (view.PreviousURL == "") {
+			t.Errorf("page %d: previous = %q, want one containing %q", test.page, view.PreviousURL, test.wantPrevious)
+		}
+		if !strings.Contains(view.NextURL, test.wantNext) || (test.wantNext == "") != (view.NextURL == "") {
+			t.Errorf("page %d: next = %q, want one containing %q", test.page, view.NextURL, test.wantNext)
+		}
 	}
 }

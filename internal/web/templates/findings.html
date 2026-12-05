@@ -1,0 +1,58 @@
+{{define "title"}}Findings · {{with .Package}}{{if .Name}}{{.Name}}{{if .Version}} {{.Version}}{{end}}{{else}}{{.Repository}}@{{shortDigest .Digest}}{{end}}{{end}}{{end}}
+
+{{define "content"}}
+{{with .Package}}
+<nav class="breadcrumbs"><a href="/">Packages</a> / <a href="{{repositoryURL .Repository}}">{{.Repository}}</a> / <a href="/p/{{.Ref}}">{{if .Name}}{{.Name}}{{if .Version}} {{.Version}}{{end}}{{else}}<code>{{shortDigest .Digest}}</code>{{end}}</a> / Findings</nav>
+<h1>Findings in {{if .Name}}{{.Name}}{{if .Version}} <span class="version">{{.Version}}</span>{{end}}{{else}}{{.Repository}}{{end}}</h1>
+{{end}}
+{{with .Posture}}
+<p><span class="badge status {{.Class}}">{{.Status}}</span> {{.Rule}}</p>
+{{if .Scan}}<p class="muted">{{.Scan}}</p>{{end}}
+{{end}}
+
+<form class="filters" method="get" action="{{.ResetURL}}">
+  {{range .Facets}}{{template "dropdown" .}}{{end}}
+  <label>Search
+    <input type="search" name="q" value="{{.Filter.Query}}" placeholder="ID or package">
+  </label>
+  <div class="actions">
+    <button type="submit">Filter</button>
+    <a href="{{.ResetURL}}">Reset</a>
+  </div>
+</form>
+
+<p class="muted">{{if .Matched}}Showing {{count .First}}–{{count .Last}} of {{plural .Matched "vulnerability" "vulnerabilities"}}{{if ne .Matched .Total}}, filtered from {{count .Total}}{{end}}.{{else}}No vulnerabilities{{if .Total}} match the filter, of {{count .Total}}{{end}}.{{end}}</p>
+
+{{if .Rows}}
+<table class="findings">
+  <thead>
+    <tr><th scope="col">Vulnerability</th><th scope="col">Severity</th><th scope="col">Status</th><th scope="col">Affected components</th><th scope="col">Fix</th><th scope="col">Tool</th></tr>
+  </thead>
+  <tbody>
+{{range .Rows}}    <tr>
+      <td>{{if .URL}}<a href="{{.URL}}">{{.ID}}</a>{{else}}{{.ID}}{{end}}</td>
+      <td><span class="severity {{.Severity}}">{{.Severity}}</span></td>
+      <td><span class="badge status {{.StatusClass}}">{{.Status}}</span></td>
+      <td>
+        <ul class="affected">
+{{range .Components}}          <li><strong>{{.Name}}</strong>{{if .Exempted}} <span class="badge status pass" title="{{.Source}}">Exempted by VEX</span>{{end}}
+            <div class="small">{{range $index, $package := .Packages}}{{if $index}}, {{end}}{{$package}}{{end}}</div>
+            {{if .Statement}}<div class="muted small" title="{{.Source}}">{{.Statement}}</div>{{end}}
+          </li>
+{{end}}        </ul>
+      </td>
+      <td class="small">{{range .Fixes}}<div>{{.}}</div>{{else}}<span class="muted">-</span>{{end}}</td>
+      <td>{{range $index, $tool := .Tools}}{{if $index}}, {{end}}{{$tool}}{{end}}</td>
+    </tr>
+{{end}}  </tbody>
+</table>
+{{end}}
+
+{{if or .PreviousURL .NextURL}}
+<nav class="pages">
+  {{if .PreviousURL}}<a href="{{.PreviousURL}}">← Previous</a>{{end}}
+  {{if .NextURL}}<a href="{{.NextURL}}">Next →</a>{{end}}
+</nav>
+{{end}}
+{{end}}
+

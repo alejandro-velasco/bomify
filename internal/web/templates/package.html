@@ -2,7 +2,7 @@
 
 {{define "content"}}
 {{with .Package}}
-<nav class="breadcrumbs"><a href="/">Repositories</a> / <a href="/r/{{.Repository}}">{{.Repository}}</a> / <code>{{shortDigest .Digest}}</code></nav>
+<nav class="breadcrumbs"><a href="/">Packages</a> / <a href="{{repositoryURL .Repository}}">{{.Repository}}</a> / <code>{{shortDigest .Digest}}</code></nav>
 <h1>{{if .Name}}{{.Name}}{{if .Version}} <span class="version">{{.Version}}</span>{{end}}{{else}}{{.Repository}}{{end}}</h1>
 <dl class="facts">
   <dt>Repository</dt><dd>{{.Repository}}</dd>
@@ -32,51 +32,21 @@
   <p>{{.Rule}}{{if .VEX}} Its VEX: {{range $index, $name := .VEX}}{{if $index}}, {{end}}<code>{{$name}}</code>{{end}}.{{end}}</p>
   {{if .Reason}}<p class="muted">{{.Reason}}</p>{{end}}
   {{if .Scan}}
-  <p>{{.Scan}}
-    {{if .Severities}}It finds:{{range .Severities}} <span class="severity {{.Severity}}">{{.Count}} {{.Severity}}</span>{{end}}{{else}}It finds no vulnerabilities.{{end}}
-    {{if .SuppressedTotal}}VEX exempts {{.SuppressedTotal}} more.{{end}}
-  </p>
+  <p>{{.Scan}}</p>
+  <div class="summary">
+    {{if .Severities}}
+    <div class="severities">{{range .Severities}}<a class="severity-count" href="{{$.Posture.FindingsURL}}?severity={{.Severity}}"><span class="severity {{.Severity}}">{{count .Count}}</span> {{.Severity}}</a>{{end}}</div>
+    {{else}}
+    <p>The scan finds no vulnerabilities.</p>
+    {{end}}
+    <ul class="tallies">
+      {{if .Failing}}<li><a href="{{.FailingURL}}"><strong class="error">{{plural .Failing "vulnerability fails" "vulnerabilities fail"}}</strong> the rule</a></li>{{end}}
+      {{if .Exempted}}<li><a href="{{.ExemptedURL}}">{{plural .Exempted "vulnerability" "vulnerabilities"}} exempted by VEX</a></li>{{end}}
+      {{if .Unscanned}}<li>No report of: {{range $index, $name := .Unscanned}}{{if $index}}, {{end}}{{$name}}{{end}}</li>{{end}}
+    </ul>
+  </div>
+  {{if .Total}}<p><a class="button" href="{{.FindingsURL}}">View all {{plural .Total "vulnerability" "vulnerabilities"}}</a></p>{{end}}
   {{end}}
-
-  {{if .Findings}}
-  <h3>Failing</h3>
-  <table>
-    <thead>
-      <tr><th scope="col">Vulnerability</th><th scope="col">Severity</th><th scope="col">Component</th></tr>
-    </thead>
-    <tbody>
-{{range .Findings}}      <tr>
-        <td>{{if .URL}}<a href="{{.URL}}">{{.ID}}</a>{{else}}{{.ID}}{{end}}</td>
-        <td><span class="severity {{.Severity}}">{{.Severity}}</span></td>
-        <td>{{.Component}}</td>
-      </tr>
-{{end}}    </tbody>
-  </table>
-  {{end}}
-
-  {{if .Suppressed}}
-  <h3>Exempted by VEX</h3>
-  <table>
-    <thead>
-      <tr><th scope="col">Vulnerability</th><th scope="col">Severity</th><th scope="col">Component</th><th scope="col">Statement</th><th scope="col">Source</th></tr>
-    </thead>
-    <tbody>
-{{range .Suppressed}}      <tr>
-        <td>{{if .URL}}<a href="{{.URL}}">{{.ID}}</a>{{else}}{{.ID}}{{end}}</td>
-        <td><span class="severity {{.Severity}}">{{.Severity}}</span></td>
-        <td>{{.Component}}</td>
-        <td>{{.Status}}{{if .Justification}}: {{.Justification}}{{end}}</td>
-        <td>{{.Source}}</td>
-      </tr>
-{{end}}    </tbody>
-  </table>
-  {{end}}
-
-  {{if .Unscanned}}
-  <h3>No report</h3>
-  <p>The published scan has no report of: {{range $index, $name := .Unscanned}}{{if $index}}, {{end}}{{$name}}{{end}}.</p>
-  {{end}}
-
   <p class="muted">This judges the scan published with the package. When a rule asks it to, <code>bomify pull</code> scans the package afresh instead.</p>
   {{end}}
 </section>

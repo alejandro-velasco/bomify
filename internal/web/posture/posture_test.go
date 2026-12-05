@@ -256,3 +256,66 @@ func setRule(t *testing.T, dataDir string, rule security.Rule) {
 		t.Fatalf("SetRule: %v", err)
 	}
 }
+
+func TestEvaluateListsEveryFindingAsTheRuleJudgesIt(t *testing.T) {
+	type row struct {
+		id     string
+		status FindingStatus
+	}
+	for _, test := range []struct {
+		name  string
+		setUp func(t *testing.T, dataDir string)
+		want  []row
+	}{
+		{
+			name: "no rule judges none",
+			want: []row{{"CVE-2026-0001", NotJudged}, {"CVE-2026-0002", NotJudged}},
+		},
+		{
+			name: "the threshold fails what reaches it",
+			setUp: func(t *testing.T, dataDir string) {
+				setRule(t, dataDir, security.Rule{Scanners: []string{webtest.Scanner}, FailOn: "high"})
+			},
+			want: []row{{"CVE-2026-0001", Failing}, {"CVE-2026-0002", BelowThreshold}},
+		},
+		{
+			name: "VEX exempts what it says doesn't affect",
+			setUp: func(t *testing.T, dataDir string) {
+				addVEX(t, dataDir, "accepted")
+				setRule(t, dataDir, security.Rule{Scanners: []string{webtest.Scanner}, FailOn: "low", VEX: []string{"accepted"}})
+			},
+			want: []row{{"CVE-2026-0001", Exempted}, {"CVE-2026-0002", Failing}},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			registry, pkg := pushed(t, reportsOfBoth)
+			dataDir := t.TempDir()
+			if test.setUp != nil {
+				test.setUp(t, dataDir)
+			}
+			logger := slog.New(slog.DiscardHandler)
+			evaluator := New(dataDir, time.Minute, logger)
+
+			posture, err := evaluator.Evaluate(context.Background(), registry, pkg)
+			if err != nil {
+				t.Fatalf("Evaluate() error = %v", err)
+			}
+
+			if len(posture.Details) != len(test.want) {
+				t.Fatalf("Details = %+v, want %d", posture.Details, len(test.want))
+			}
+			for index, want := range test.want {
+				got := posture.Details[index]
+				if got.ID != want.id || got.Status != want.status {
+					t.Errorf("Details[%d] = %s %s, want %s %s (most severe first)", index, got.ID, got.Status, want.id, want.status)
+				}
+				if got.Scanner != webtest.Scanner || got.PackageType != "generic" || got.Package == "" {
+					t.Errorf("Details[%d] = %+v, want grype's finding in a generic package", index, got)
+				}
+				if (got.Status == Exempted) != (got.Statement != nil) {
+					t.Errorf("Details[%d]: status %s, statement %v; want a statement only when exempted", index, got.Status, got.Statement)
+				}
+			}
+		})
+	}
+}

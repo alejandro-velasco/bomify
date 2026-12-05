@@ -227,6 +227,12 @@ func compareFindings(a, b Finding) int {
 	)
 }
 
+// SeverityOf returns vuln's severity as a Gate judges it: the highest any
+// of its ratings gives it, or SeverityNone if none gives it one.
+func SeverityOf(vuln cdx.Vulnerability) Severity {
+	return highestSeverity(vuln)
+}
+
 func highestSeverity(vuln cdx.Vulnerability) Severity {
 	highest := SeverityNone
 	for _, rating := range sliceutil.Deref(vuln.Ratings) {

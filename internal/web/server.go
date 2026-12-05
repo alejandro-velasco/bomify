@@ -29,7 +29,7 @@ var assets embed.FS
 
 // pageNames are the templates in templates/, each rendered inside
 // layout.html.
-var pageNames = []string{"index", "repository", "package", "error"}
+var pageNames = []string{"index", "package", "findings", "error"}
 
 // shortDigestLength is how many hex digits of a digest a page shows, the
 // whole digest being its title.
@@ -91,6 +91,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /r/{repository...}", s.repository)
 	mux.HandleFunc("GET /p/{ref...}", s.packagePage)
 	mux.HandleFunc("GET /download/{ref...}", s.download)
+	mux.HandleFunc("GET /findings/{ref...}", s.findings)
 	mux.HandleFunc("GET /healthz", healthz)
 	static, err := fs.Sub(assets, "static")
 	if err != nil {
@@ -118,78 +119,6 @@ func securityHeaders(next http.Handler) http.Handler {
 func healthz(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	_, _ = w.Write([]byte("ok\n"))
-}
-
-// index lists the repositories the server serves.
-func (s *Server) index(w http.ResponseWriter, r *http.Request) {
-	data := struct {
-		Repositories []string
-	}{
-		Repositories: s.repositories,
-	}
-	s.render(w, r, http.StatusOK, "index", data)
-}
-
-// repository lists a repository's packages, by tag.
-func (s *Server) repository(w http.ResponseWriter, r *http.Request) {
-	repository := r.PathValue("repository")
-	if !slices.Contains(s.repositories, repository) {
-		s.renderError(w, r, http.StatusNotFound, "Not found", repository+" isn't a repository this server serves.")
-		return
-	}
-	tags, err := s.catalog.Tags(r.Context(), repository)
-	if err != nil {
-		s.logger.Error("list tags", "repository", repository, "error", err)
-		s.renderError(w, r, http.StatusBadGateway, "Couldn't read "+repository, err.Error())
-		return
-	}
-	rows := make([]tagRow, 0, len(tags))
-	for _, tag := range tags {
-		row := tagRow{
-			Tag: tag,
-		}
-		if pkg, ok := s.cachedPackage(repository, tag); ok {
-			if judged, ok := s.postures.Cached(pkg); ok {
-				row.Status = judged.Status.String()
-				row.Class = statusClass(judged.Status)
-			}
-			if verified, ok := s.signatures.Cached(pkg); ok {
-				row.Signatures = verified.Status.String()
-				row.SignaturesClass = signaturesClass(verified.Status)
-			}
-		}
-		rows = append(rows, row)
-	}
-	data := struct {
-		Repository string
-		Tags       []tagRow
-	}{
-		Repository: repository,
-		Tags:       rows,
-	}
-	s.render(w, r, http.StatusOK, "repository", data)
-}
-
-// tagRow is a tag, as a repository's page lists it, with its package's
-// security posture and signatures if they've been judged since the
-// package was opened (see cachedPackage).
-type tagRow struct {
-	catalog.Tag
-	Status          string
-	Class           string
-	Signatures      string
-	SignaturesClass string
-}
-
-// cachedPackage returns the package tag names, if it's been read. A
-// repository's page shows the posture and signatures only of these:
-// judging every package it lists, each a scan to read and signatures to
-// verify, would make it slow.
-func (s *Server) cachedPackage(repository string, tag catalog.Tag) (*catalog.Package, bool) {
-	if tag.Err != nil || tag.Digest == "" {
-		return nil, false
-	}
-	return s.catalog.CachedPackage(repository, tag.Digest)
 }
 
 // signaturesOf verifies pkg's signatures and provenance for its page, or
@@ -353,7 +282,11 @@ func (s *Server) renderError(w http.ResponseWriter, r *http.Request, status int,
 // it, so a template error never sends half a page.
 func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name string, data any) {
 	var page bytes.Buffer
-	if err := s.pages[name].ExecuteTemplate(&page, "layout", data); err != nil {
+	wrapped := pageData{
+		Sidebar: s.newSidebar(r),
+		Page:    data,
+	}
+	if err := s.pages[name].ExecuteTemplate(&page, "layout", wrapped); err != nil {
 		s.logger.Error("render page", "page", name, "path", r.URL.Path, "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -365,9 +298,12 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 
 // templateFuncs are the helpers templates format values with.
 var templateFuncs = template.FuncMap{
-	"shortDigest": shortDigest,
-	"created":     formatCreated,
-	"size":        formatSize,
+	"shortDigest":   shortDigest,
+	"created":       formatCreated,
+	"size":          formatSize,
+	"count":         formatCount,
+	"plural":        pluralize,
+	"repositoryURL": repositoryURL,
 }
 
 // sizeUnits are the binary units formatSize steps through.

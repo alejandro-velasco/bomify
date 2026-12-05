@@ -3,18 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{template "title" .}} · bomify</title>
+<title>{{template "title" .Page}} · bomify</title>
+<link rel="icon" type="image/png" href="/static/favicon.png">
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/copy.js" defer></script>
+<script src="/static/dropdown.js" defer></script>
 </head>
 <body>
 <header class="site">
-  <a class="brand" href="/">bomify</a>
+  <a class="brand" href="/"><img src="/static/logo-mark.svg" alt="" width="28" height="28">bomify</a>
   <span class="badge experimental" title="Experimental: its pages may change in any release">Experimental</span>
 </header>
+<div class="frame">
+{{with .Sidebar}}<nav class="sidebar" aria-label="Site">
+  <a class="item{{if .PackagesActive}} active{{end}}" href="/"{{if .PackagesActive}} aria-current="page"{{end}}>
+    <svg class="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="m8.88.22 5.75 3.32c.55.32.87.9.87 1.52v6.88c0 .63-.33 1.2-.87 1.52l-5.75 3.32a1.75 1.75 0 0 1-1.76 0l-5.75-3.32A1.75 1.75 0 0 1 .5 11.94V5.06c0-.63.33-1.2.87-1.52L7.12.22a1.75 1.75 0 0 1 1.76 0ZM7.87 1.52 2.53 4.6 8 7.76l5.47-3.16-5.34-3.08a.25.25 0 0 0-.26 0ZM2 11.94c0 .09.05.17.13.22L7.25 15.1V9.06L2 6.03v5.91Zm6.75 3.16 5.12-2.94a.25.25 0 0 0 .13-.22V6.03L8.75 9.06v6.04Z"/></svg>
+    Packages
+  </a>
+  {{if .Repositories}}
+  <h2 class="sidebar-heading">Repositories</h2>
+  <ul>
+    {{range .Repositories}}<li><a class="item{{if .Active}} active{{end}}" href="{{.URL}}" title="{{.Repository}}"{{if .Active}} aria-current="page"{{end}}><span class="name">{{.Name}}</span>{{if .Parent}}<span class="parent">{{.Parent}}</span>{{end}}</a></li>
+    {{end}}
+  </ul>
+  {{end}}
+</nav>{{end}}
 <main>
-{{template "content" .}}
+{{template "content" .Page}}
 </main>
+</div>
 <span id="copy-status" class="visually-hidden" aria-live="polite"></span>
 </body>
 </html>
@@ -27,3 +44,20 @@ shows only the command, to select. */}}
   <svg class="icon clipboard" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5.75 1a.75.75 0 0 0-.75.75v.5H3.75A1.75 1.75 0 0 0 2 4v9.25C2 14.22 2.78 15 3.75 15h8.5A1.75 1.75 0 0 0 14 13.25V4a1.75 1.75 0 0 0-1.75-1.75H11v-.5a.75.75 0 0 0-.75-.75Zm.75 1.5h3v1h-3ZM3.75 3.75H5v.5c0 .41.34.75.75.75h4.5a.75.75 0 0 0 .75-.75v-.5h1.25c.14 0 .25.11.25.25v9.25c0 .14-.11.25-.25.25h-8.5a.25.25 0 0 1-.25-.25V4c0-.14.11-.25.25-.25Z"/></svg>
   <svg class="icon check" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg>
 </button>{{end}}
+
+{{/* dropdown is a facet of a filter form: a dropdown of checkboxes,
+labeled with what's checked. It's a <details>, so it works without
+scripts; dropdown.js closes it on a click outside it, or on Escape. */}}
+{{define "dropdown"}}{{$name := .Name}}
+  <div class="field">
+    <span class="field-label" aria-hidden="true">{{.Legend}}</span>
+    <details class="dropdown">
+      <summary aria-label="{{.Legend}}: {{.Summary}}">{{.Summary}}</summary>
+      <fieldset>
+        <legend class="visually-hidden">{{.Legend}}</legend>
+        {{range .Options}}<label class="check"><input type="checkbox" name="{{$name}}" value="{{.Value}}"{{if .Selected}} checked{{end}}> <span{{if .Class}} class="{{.Class}}"{{end}}>{{.Label}}</span> <span class="muted">{{count .Count}}</span></label>
+        {{end}}
+      </fieldset>
+    </details>
+  </div>
+{{end}}

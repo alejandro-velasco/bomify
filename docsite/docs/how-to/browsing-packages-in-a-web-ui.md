@@ -32,9 +32,13 @@ bomify serve \
   --repository registry.example.com/team/llm-serving
 ```
 
-Open <http://localhost:8080>. The home page lists the repositories, and
-each one's page lists its packages by tag, newest first. `--listen`
-picks another address, such as `127.0.0.1:9000`.
+Open <http://localhost:8080>. The home page lists the packages in every
+repository, by tag, newest first. Filter them, from the top of the page,
+by repository, security status, and signature status, or search by
+repository or tag. Check several values of one filter to see packages
+with any of them. The sidebar, on every page, leads back to the
+packages, or to one repository's. `--listen` picks another address,
+such as `127.0.0.1:9000`.
 
 It reads registries with your data directory's credentials, so log in
 first for a private one (see [`bomify login`](../usage/reference/bomify_login.md)).
@@ -83,12 +87,12 @@ A change to a rule applies from the next page you open.
 
 ## 3. Read a package's page
 
-Open a tag on a repository's page. Its page shows:
+Open a tag on the packages page. Its page shows:
 
 | Section | What it says |
 | --- | --- |
 | **Pull** | The command pulling the package, pinned by digest, and its download. |
-| **Security** | Pass or Fail against the matching rule, the vulnerabilities that fail it, the ones VEX exempts and the statements that do, and everything the scan finds, by severity. **No reports** means there's no published scan, or none a trust rule can verify. |
+| **Security** | Pass or Fail against the matching rule, with a summary of the published scan: its vulnerabilities by severity, how many fail the rule, how many VEX exempts, and the components it has no report of, each linking to its findings. **No reports** means there's no published scan, or none a trust rule can verify. |
 | **Signatures** | Each of the matching trust rule's signers, with the identity it verified, such as a keyless certificate's workflow, or why it didn't, and whether enough did. Then the build provenance: who attested it, and what built the package, where, and when. |
 | **Components** | Each component's version, type, platform, and size, the command pulling it with its own tool (`docker pull`, `helm pull`, or `oras pull`), and its download. |
 
@@ -96,10 +100,32 @@ The Security section judges the scan the publisher attached to the
 package. When a rule asks it to, `bomify pull` scans the package afresh
 instead, so the two can differ once new vulnerabilities are known.
 
-Once you've opened a package, its repository's page shows its security
-and signature status too.
+Once you've opened a package, the packages page shows its security and
+signature status too, and filters by them. Until then, it's **Not
+checked**.
 
-## 4. Download a package
+## 4. Look into its findings
+
+A package's **findings** page lists every vulnerability its published
+scan finds, once each, most severe first:
+
+- its severity;
+- how the rule judges it: **Failing**, **Exempted by VEX**, **Below
+  threshold**, or **Not judged** where no rule applies. One found in
+  several places takes the worst;
+- its **affected components**, each with the packages inside it that
+  have it, and the VEX statement where VEX exempts it there;
+- the fix the scanner offers, or `-` if it offers none;
+- the scanners that found it.
+
+Filter it, from the top of the page, by severity, status, tool,
+component, and package type, such as `deb` or `golang`, or search by
+vulnerability ID or package name. Check several values of one filter to
+see vulnerabilities with any of them; each filter you use narrows the
+list further. Each value shows how many vulnerabilities have it. A filtered page's address keeps its filter, so
+it can be shared.
+
+## 5. Download a package
 
 **Download the package** gives a tarball holding the package exactly as
 it's published, its signatures, scan reports, VEX, and provenance
