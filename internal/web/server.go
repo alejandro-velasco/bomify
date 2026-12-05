@@ -282,7 +282,11 @@ func (s *Server) renderError(w http.ResponseWriter, r *http.Request, status int,
 // it, so a template error never sends half a page.
 func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name string, data any) {
 	var page bytes.Buffer
-	if err := s.pages[name].ExecuteTemplate(&page, "layout", data); err != nil {
+	wrapped := pageData{
+		Sidebar: s.newSidebar(r),
+		Page:    data,
+	}
+	if err := s.pages[name].ExecuteTemplate(&page, "layout", wrapped); err != nil {
 		s.logger.Error("render page", "page", name, "path", r.URL.Path, "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return

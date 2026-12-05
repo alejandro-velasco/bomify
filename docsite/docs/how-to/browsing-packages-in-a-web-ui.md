@@ -36,8 +36,9 @@ Open <http://localhost:8080>. The home page lists the packages in every
 repository, by tag, newest first. Filter them, from the top of the page,
 by repository, security status, and signature status, or search by
 repository or tag. Check several values of one filter to see packages
-with any of them. `--listen` picks another address, such as
-`127.0.0.1:9000`.
+with any of them. The sidebar, on every page, leads back to the
+packages, or to one repository's. `--listen` picks another address,
+such as `127.0.0.1:9000`.
 
 It reads registries with your data directory's credentials, so log in
 first for a private one (see [`bomify login`](../usage/reference/bomify_login.md)).
