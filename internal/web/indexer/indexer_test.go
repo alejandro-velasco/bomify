@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -14,10 +13,15 @@ import (
 	"oras.land/oras-go/v2/content/oci"
 	"oras.land/oras-go/v2/registry/remote/errcode"
 
+	"github.com/platform-tooling/bomify/internal/testutil/pgtest"
 	"github.com/platform-tooling/bomify/internal/web/catalog"
 	"github.com/platform-tooling/bomify/internal/web/index"
 	"github.com/platform-tooling/bomify/internal/web/webtest"
 )
+
+func TestMain(m *testing.M) {
+	pgtest.Main(m)
+}
 
 func TestParseScope(t *testing.T) {
 	for _, test := range []struct {
@@ -114,7 +118,7 @@ func (missing) Tags(context.Context, string, func(tags []string) error) error {
 
 func newIndexer(t *testing.T, api *catalogAPI, served *repositories, scopes ...Scope) (*Indexer, *index.Store) {
 	t.Helper()
-	store, err := index.Open(filepath.Join(t.TempDir(), "index.db"))
+	store, err := index.Open(context.Background(), pgtest.URL(), pgtest.Schema(t))
 	if err != nil {
 		t.Fatalf("index.Open() error = %v", err)
 	}

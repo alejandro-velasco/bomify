@@ -35,9 +35,6 @@ const shutdownTimeout = 10 * time.Second
 // request's headers.
 const readHeaderTimeout = 10 * time.Second
 
-// indexFile is the index's file in the cache directory.
-const indexFile = "index.db"
-
 // run serves the web UI until cmd's context ends.
 func run(cmd *cobra.Command, opts *options) error {
 	scopes, err := parseScopes(opts.registries)
@@ -49,6 +46,8 @@ func run(cmd *cobra.Command, opts *options) error {
 		return err
 	}
 	logger := logging.FromContext(cmd.Context())
+	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
 	open := func(name string) (catalog.Repository, error) {
 		return repository.New(name)
@@ -65,7 +64,15 @@ func run(cmd *cobra.Command, opts *options) error {
 	if err != nil {
 		return err
 	}
-	store, err := index.Open(filepath.Join(cacheDir, indexFile))
+	schema := opts.schema
+	if schema == "" {
+		schema = index.DefaultSchema
+	}
+	store, err := index.Open(ctx, opts.databaseURL, schema)
+	if ctx.Err() != nil {
+		// Told to stop while connecting.
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -111,8 +118,6 @@ func run(cmd *cobra.Command, opts *options) error {
 		ReadHeaderTimeout: readHeaderTimeout,
 	}
 
-	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	served := make(chan error, 1)
 	go func() {
 		served <- httpServer.Serve(listener)

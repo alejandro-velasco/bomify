@@ -4,14 +4,14 @@
 registries `--registry` names: a registry, or a repository path in one.
 It's **experimental**: its flags, pages, and behavior may change in any
 release, without a major version. It's a binary of its own, not a
-`bomify` command, so the CLI (`cmd/bomify`) carries neither it nor
-SQLite. It's server-rendered from `internal/web`:
+`bomify` command, so the CLI (`cmd/bomify`) carries neither it nor a
+database driver. It's server-rendered from `internal/web`:
 
 | Package | What it does |
 | --- | --- |
 | `internal/web` | Routes, handlers, `html/template` pages and their stylesheet and script, all embedded (`templates/`, `static/`) |
 | `internal/web/catalog` | Reads repositories: their tags, and each package's SBOM and components |
-| `internal/web/index` | Stores what's known of the registry's packages in SQLite, and searches it |
+| `internal/web/index` | Stores what's known of the registry's packages in PostgreSQL, and searches it |
 | `internal/web/indexer` | Crawls the registry into the index, and indexes a repository again when it changes |
 | `internal/web/posture` | Judges a package's scan against the scan policy rule that applies to it |
 | `internal/web/signers` | Verifies a package's signatures and provenance against its trust rule |
@@ -134,17 +134,34 @@ package again on its next request.
 
 A registry can hold far more tags than a page request can read, and no
 OCI API searches one, so the home page searches an index the server
-keeps instead: `index.Store`, a SQLite database (the pure Go
-`modernc.org/sqlite`, so builds stay CGO-free) at `<--cache-dir>/index.db`.
-It holds each repository's tags, and each package's SBOM name and
-version, its components, and its statuses, with an FTS5 table of each
-package's words: its repository and that path's elements, its tags,
-name, and version, and its components' names, versions, types, and
-purls. A search matches each word it's given as a prefix of one of
-them, or of one of their pieces split at `-_.@:/`, so `gitlab-exp`
-finds `gitlab-exporter`, and `exporter` finds it too. The index is a
-cache: one of another format (`PRAGMA user_version`) is dropped and
-crawled afresh.
+keeps instead: `index.Store`, in PostgreSQL, through the pure Go `pgx`,
+so builds stay CGO-free. It holds each repository's tags, and each
+package's SBOM name and version, its components, and its statuses.
+
+- **Its SQL** is `internal/web/index/sql`: `schema.sql`, its tables,
+  and `queries.sql`, every query it makes. sqlc generates typed Go from
+  them into `internal/web/index/db` (`make sqlc`), checked against the
+  schema as it's generated; CI fails if the committed code is stale
+  (`make sqlc-check`). A search's optional filters are written as
+  conditions that hold when their argument is empty, since sqlc's SQL
+  is static, so connections plan each query for its arguments
+  (`plan_cache_mode=force_custom_plan`).
+- **Its schema** is `bomify_ui`, so it can share a database. `Open`
+  creates it, and drops and recreates one of another format, recorded
+  in its `format` table: the index is a cache, which a crawl rebuilds.
+- **Searching**: each package's `words` are a `tsvector`, GIN-indexed,
+  of its repository, tags, name, and version, and its components'
+  names, versions, types, and purls, lowercased, each with its pieces
+  split at `-_.@:/` as words of their own. They're lexemes as they are
+  (`array_to_tsvector`), not run through a text search dictionary, so
+  nothing is stemmed or dropped. A search is a `tsquery` matching each
+  of its words, quoted, as a prefix of one of them, so `gitlab-exp`
+  finds `gitlab-exporter`, and `exporter` finds it too. Its counts and
+  page are read in one read-only, repeatable-read transaction, so they
+  agree.
+- **Several servers** can share the index. Each write to a repository
+  holds a transaction-scoped advisory lock on it, so two servers indexing
+  it at once take turns.
 
 `indexer.Indexer` keeps the index:
 

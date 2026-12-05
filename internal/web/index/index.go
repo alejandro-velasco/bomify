@@ -1,185 +1,199 @@
 // Package index stores what the web UI knows of a registry's packages, in
-// SQLite, for searching: each repository's tags, each package's SBOM name
-// and version and components, and how its security posture and
+// PostgreSQL, for searching: each repository's tags, each package's SBOM
+// name and version and components, and how its security posture and
 // signatures were last judged. Searches read only the index, never the
 // registry, so they stay fast however big the registry is.
+//
+// Its tables and queries are SQL files under sql/, which sqlc generates
+// db/ from (sqlc.yaml); run `make sqlc` after changing them.
 package index
 
 import (
 	"context"
-	"database/sql"
+	_ "embed"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/opencontainers/go-digest"
-	// The pure Go SQLite driver, so builds stay CGO-free.
-	_ "modernc.org/sqlite"
 
 	"github.com/platform-tooling/bomify/internal/web/catalog"
+	"github.com/platform-tooling/bomify/internal/web/index/db"
 )
 
-// schema creates the index's tables. Packages hold every digest a tag
-// has named, marked if it isn't a bomify package so it isn't read again;
-// search holds each package's searchable text.
-const schema = `
-CREATE TABLE IF NOT EXISTS repositories (
-	name       TEXT PRIMARY KEY,
-	indexed_at INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS tags (
-	repository TEXT NOT NULL,
-	tag        TEXT NOT NULL,
-	digest     TEXT NOT NULL,
-	PRIMARY KEY (repository, tag)
-);
-CREATE INDEX IF NOT EXISTS tags_by_digest ON tags (repository, digest);
-CREATE TABLE IF NOT EXISTS packages (
-	repository       TEXT NOT NULL,
-	digest           TEXT NOT NULL,
-	is_package       INTEGER NOT NULL,
-	name             TEXT NOT NULL DEFAULT '',
-	version          TEXT NOT NULL DEFAULT '',
-	created          INTEGER NOT NULL DEFAULT 0,
-	security         TEXT,
-	security_stamp   TEXT,
-	signatures       TEXT,
-	signatures_stamp TEXT,
-	PRIMARY KEY (repository, digest)
-);
-CREATE INDEX IF NOT EXISTS packages_by_created ON packages (created DESC);
-CREATE TABLE IF NOT EXISTS components (
-	repository TEXT NOT NULL,
-	digest     TEXT NOT NULL,
-	name       TEXT NOT NULL,
-	version    TEXT NOT NULL,
-	type       TEXT NOT NULL,
-	purl       TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS components_by_package ON components (repository, digest);
-CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(
-	repository UNINDEXED,
-	digest UNINDEXED,
-	body,
-	tokenize = "unicode61 tokenchars '-_.@:/'"
-);
-`
+// schemaSQL creates the index's tables and functions.
+//
+//go:embed sql/schema.sql
+var schemaSQL string
 
 // formatVersion is the index's format. An index of another is dropped
 // and built afresh: it's a cache of the registry, which a crawl rebuilds.
-const formatVersion = 1
+const formatVersion = 2
 
-// dropAll drops every table schema creates.
-const dropAll = `
-DROP TABLE IF EXISTS repositories;
-DROP TABLE IF EXISTS tags;
-DROP TABLE IF EXISTS packages;
-DROP TABLE IF EXISTS components;
-DROP TABLE IF EXISTS search;
-`
+// DefaultSchema is the PostgreSQL schema the index lives in, so it can
+// share a database with others.
+const DefaultSchema = "bomify_ui"
 
 // NotChecked labels a status that hasn't been judged under the current
-// rules.
+// rules. schema.sql's status_of says the same.
 const NotChecked = "Not checked"
 
-// Store is an index, in one SQLite file. It's safe for concurrent use.
+// maxWordBytes is the longest word the index keeps: PostgreSQL refuses
+// longer lexemes.
+const maxWordBytes = 2046
+
+// Store is an index, in one PostgreSQL schema. It's safe for concurrent
+// use, and several servers can share one.
 type Store struct {
-	db *sql.DB
+	pool    *pgxpool.Pool
+	queries *db.Queries
 }
 
-// Open opens the index at path, creating it if it's missing.
-func Open(path string) (*Store, error) {
-	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(10000)&_pragma=synchronous(NORMAL)")
+// Open opens the index in schema of the database url names, creating it
+// if it's missing. An empty url connects as libpq's PG* environment
+// variables say.
+func Open(ctx context.Context, url, schema string) (*Store, error) {
+	config, err := pgxpool.ParseConfig(url)
 	if err != nil {
-		return nil, fmt.Errorf("open index %s: %w", path, err)
+		return nil, fmt.Errorf("parse the database URL: %w", err)
 	}
-	// SQLite writes one at a time; one connection keeps writers from
-	// failing each other with SQLITE_BUSY.
-	db.SetMaxOpenConns(1)
-	if err := migrate(db); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("create index %s: %w", path, err)
+	config.ConnConfig.RuntimeParams["search_path"] = schema
+	// A search's optional conditions only use the words index when its
+	// plan is made for its arguments.
+	config.ConnConfig.RuntimeParams["plan_cache_mode"] = "force_custom_plan"
+	pool, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		return nil, fmt.Errorf("connect to the database: %w", err)
+	}
+	if err := migrate(ctx, pool, schema); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("create the index in schema %s: %w", schema, err)
 	}
 	store := &Store{
-		db: db,
+		pool:    pool,
+		queries: db.New(pool),
 	}
 	return store, nil
 }
 
-// migrate creates the index's tables, dropping any of another format
-// first.
-func migrate(db *sql.DB) error {
-	var version int
-	if err := db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
+// migrate creates the index's schema, dropping one of another format
+// first. Servers starting at once migrate one at a time.
+func migrate(ctx context.Context, pool *pgxpool.Pool, schema string) error {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
 		return err
 	}
-	if version != formatVersion {
-		if _, err := db.Exec(dropAll); err != nil {
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "bomify-ui migrate "+schema); err != nil {
+		return err
+	}
+	identifier := pgx.Identifier{schema}.Sanitize()
+	if _, err := tx.Exec(ctx, `CREATE SCHEMA IF NOT EXISTS `+identifier); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `CREATE TABLE IF NOT EXISTS `+identifier+`.format (version integer NOT NULL)`); err != nil {
+		return err
+	}
+	var version int
+	if err := tx.QueryRow(ctx, `SELECT coalesce(max(version), 0) FROM `+identifier+`.format`).Scan(&version); err != nil {
+		return err
+	}
+	if version == formatVersion {
+		return tx.Commit(ctx)
+	}
+	statements := []string{
+		`DROP SCHEMA ` + identifier + ` CASCADE`,
+		`CREATE SCHEMA ` + identifier,
+		// Without arguments, Exec runs every statement in it.
+		schemaSQL,
+		`CREATE TABLE ` + identifier + `.format (version integer NOT NULL)`,
+		fmt.Sprintf(`INSERT INTO %s.format (version) VALUES (%d)`, identifier, formatVersion),
+	}
+	for _, statement := range statements {
+		if _, err := tx.Exec(ctx, statement); err != nil {
 			return err
 		}
 	}
-	if _, err := db.Exec(schema); err != nil {
-		return err
-	}
-	_, err := db.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, formatVersion))
-	return err
+	return tx.Commit(ctx)
 }
 
-// Close closes the index.
+// Close closes the index's connections.
 func (s *Store) Close() error {
-	return s.db.Close()
+	s.pool.Close()
+	return nil
 }
 
 // Known reports whether the index has read the digest dgst in repository,
 // as a package or not.
 func (s *Store) Known(ctx context.Context, repository string, dgst digest.Digest) (bool, error) {
-	var count int
-	row := s.db.QueryRowContext(ctx, `SELECT count(*) FROM packages WHERE repository = ? AND digest = ?`, repository, dgst.String())
-	if err := row.Scan(&count); err != nil {
+	params := db.KnownParams{
+		Repository: repository,
+		Digest:     dgst.String(),
+	}
+	known, err := s.queries.Known(ctx, params)
+	if err != nil {
 		return false, fmt.Errorf("look up %s@%s: %w", repository, dgst, err)
 	}
-	return count > 0, nil
+	return known, nil
 }
 
 // PutPackage records pkg: its SBOM's name and version, when it was built,
 // and its components.
 func (s *Store) PutPackage(ctx context.Context, pkg *catalog.Package) error {
-	return s.write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `
-INSERT INTO packages (repository, digest, is_package, name, version, created)
-VALUES (?, ?, 1, ?, ?, ?)
-ON CONFLICT (repository, digest) DO UPDATE SET
-	is_package = 1, name = excluded.name, version = excluded.version, created = excluded.created`,
-			pkg.Repository, pkg.Digest.String(), pkg.Name, pkg.Version, unixOf(pkg.Created))
-		if err != nil {
+	return s.write(ctx, pkg.Repository, func(queries *db.Queries) error {
+		var created *time.Time
+		if !pkg.Created.IsZero() {
+			created = &pkg.Created
+		}
+		upsert := db.UpsertPackageParams{
+			Repository: pkg.Repository,
+			Digest:     pkg.Digest.String(),
+			Name:       pkg.Name,
+			Version:    pkg.Version,
+			Created:    created,
+		}
+		if err := queries.UpsertPackage(ctx, upsert); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `DELETE FROM components WHERE repository = ? AND digest = ?`, pkg.Repository, pkg.Digest.String())
-		if err != nil {
+		remove := db.DeleteComponentsParams{
+			Repository: pkg.Repository,
+			Digest:     pkg.Digest.String(),
+		}
+		if err := queries.DeleteComponents(ctx, remove); err != nil {
 			return err
 		}
+		components := make([]db.InsertComponentsParams, 0, len(pkg.Components))
 		for _, component := range pkg.Components {
-			_, err := tx.ExecContext(ctx, `
-INSERT INTO components (repository, digest, name, version, type, purl) VALUES (?, ?, ?, ?, ?, ?)`,
-				pkg.Repository, pkg.Digest.String(), component.Name, component.Version, component.Type, component.Purl)
-			if err != nil {
-				return err
+			row := db.InsertComponentsParams{
+				Repository: pkg.Repository,
+				Digest:     pkg.Digest.String(),
+				Name:       component.Name,
+				Version:    component.Version,
+				Type:       component.Type,
+				Purl:       component.Purl,
 			}
+			components = append(components, row)
 		}
-		return refreshText(ctx, tx, pkg.Repository, pkg.Digest.String())
+		if _, err := queries.InsertComponents(ctx, components); err != nil {
+			return err
+		}
+		return refreshWords(ctx, queries, pkg.Repository, pkg.Digest.String())
 	})
 }
 
 // PutNotPackage records that dgst, in repository, isn't a bomify package,
 // so it isn't read again.
 func (s *Store) PutNotPackage(ctx context.Context, repository string, dgst digest.Digest) error {
-	return s.write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `
-INSERT INTO packages (repository, digest, is_package) VALUES (?, ?, 0)
-ON CONFLICT (repository, digest) DO NOTHING`, repository, dgst.String())
-		return err
+	return s.write(ctx, repository, func(queries *db.Queries) error {
+		params := db.PutNotPackageParams{
+			Repository: repository,
+			Digest:     dgst.String(),
+		}
+		return queries.PutNotPackage(ctx, params)
 	})
 }
 
@@ -187,26 +201,33 @@ ON CONFLICT (repository, digest) DO NOTHING`, repository, dgst.String())
 // those it had, and forgets the digests no tag names any more. A
 // repository with no tags is forgotten.
 func (s *Store) SetTags(ctx context.Context, repository string, tags map[string]digest.Digest) error {
-	return s.write(ctx, func(tx *sql.Tx) error {
-		previous, err := digestsOf(ctx, tx, repository)
+	return s.write(ctx, repository, func(queries *db.Queries) error {
+		previous, err := queries.TaggedDigests(ctx, repository)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM tags WHERE repository = ?`, repository); err != nil {
+		if err := queries.DeleteTags(ctx, repository); err != nil {
 			return err
 		}
 		current := map[string]bool{}
+		rows := make([]db.InsertTagsParams, 0, len(tags))
 		for tag, dgst := range tags {
-			_, err := tx.ExecContext(ctx, `INSERT INTO tags (repository, tag, digest) VALUES (?, ?, ?)`, repository, tag, dgst.String())
-			if err != nil {
-				return err
+			row := db.InsertTagsParams{
+				Repository: repository,
+				Tag:        tag,
+				Digest:     dgst.String(),
 			}
+			rows = append(rows, row)
 			current[dgst.String()] = true
 		}
-		// A digest's text holds its tags, so each one whose tags may
-		// have changed is refreshed, and each no tag names is forgotten.
+		if _, err := queries.InsertTags(ctx, rows); err != nil {
+			return err
+		}
+		// A package's words hold its tags, so each one whose tags may
+		// have changed is refreshed, and each no tag names is forgotten,
+		// with its components.
 		for dgst := range current {
-			if err := refreshText(ctx, tx, repository, dgst); err != nil {
+			if err := refreshWords(ctx, queries, repository, dgst); err != nil {
 				return err
 			}
 		}
@@ -214,18 +235,18 @@ func (s *Store) SetTags(ctx context.Context, repository string, tags map[string]
 			if current[dgst] {
 				continue
 			}
-			if err := forgetDigest(ctx, tx, repository, dgst); err != nil {
+			params := db.DeletePackageParams{
+				Repository: repository,
+				Digest:     dgst,
+			}
+			if err := queries.DeletePackage(ctx, params); err != nil {
 				return err
 			}
 		}
 		if len(tags) == 0 {
-			_, err := tx.ExecContext(ctx, `DELETE FROM repositories WHERE name = ?`, repository)
-			return err
+			return queries.DeleteRepository(ctx, repository)
 		}
-		_, err = tx.ExecContext(ctx, `
-INSERT INTO repositories (name, indexed_at) VALUES (?, ?)
-ON CONFLICT (name) DO UPDATE SET indexed_at = excluded.indexed_at`, repository, time.Now().Unix())
-		return err
+		return queries.UpsertRepository(ctx, repository)
 	})
 }
 
@@ -236,49 +257,49 @@ func (s *Store) Forget(ctx context.Context, repository string) error {
 
 // Repositories lists the indexed repositories that match, by name.
 func (s *Store) Repositories(ctx context.Context, match func(repository string) bool) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT name FROM repositories ORDER BY name`)
+	names, err := s.queries.ListRepositories(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list indexed repositories: %w", err)
 	}
-	defer rows.Close()
-	var names []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return nil, err
-		}
-		if match(name) {
-			names = append(names, name)
-		}
-	}
-	return names, rows.Err()
+	names = slices.DeleteFunc(names, func(name string) bool { return !match(name) })
+	return names, nil
 }
 
 // SetSecurity records how the package dgst names in repository was judged
 // against the scan policy, under the rules stamp says.
 func (s *Store) SetSecurity(ctx context.Context, repository string, dgst digest.Digest, status, stamp string) error {
-	return s.write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `UPDATE packages SET security = ?, security_stamp = ? WHERE repository = ? AND digest = ?`,
-			status, stamp, repository, dgst.String())
-		return err
-	})
+	params := db.SetSecurityParams{
+		Repository: repository,
+		Digest:     dgst.String(),
+		Status:     &status,
+		Stamp:      &stamp,
+	}
+	if err := s.queries.SetSecurity(ctx, params); err != nil {
+		return fmt.Errorf("write the index: %w", err)
+	}
+	return nil
 }
 
 // SetSignatures records how the package dgst names in repository was
 // verified, under the rules stamp says.
 func (s *Store) SetSignatures(ctx context.Context, repository string, dgst digest.Digest, status, stamp string) error {
-	return s.write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `UPDATE packages SET signatures = ?, signatures_stamp = ? WHERE repository = ? AND digest = ?`,
-			status, stamp, repository, dgst.String())
-		return err
-	})
+	params := db.SetSignaturesParams{
+		Repository: repository,
+		Digest:     dgst.String(),
+		Status:     &status,
+		Stamp:      &stamp,
+	}
+	if err := s.queries.SetSignatures(ctx, params); err != nil {
+		return fmt.Errorf("write the index: %w", err)
+	}
+	return nil
 }
 
 // Query is a search of the index.
 type Query struct {
 	// Text is searched for in repositories, tags, package names and
 	// versions, and components' names, versions, types, and purls, each
-	// word as a prefix of one.
+	// word as a prefix of one, ignoring case.
 	Text string
 	// Scopes are the repositories searched, as a repository name or a
 	// prefix of them ("registry.example.com/team" holds
@@ -337,370 +358,250 @@ type Results struct {
 // facetLimit bounds how many repositories a search counts results in.
 const facetLimit = 100
 
-// Search searches the index.
+// Search searches the index, reading it as it is at one moment, so its
+// counts agree.
 func (s *Store) Search(ctx context.Context, query Query) (*Results, error) {
-	scoped := newFilter(query.Stamp)
-	scoped.scopes(query.Scopes)
-	total, err := s.count(ctx, scoped)
+	options := pgx.TxOptions{
+		IsoLevel:   pgx.RepeatableRead,
+		AccessMode: pgx.ReadOnly,
+	}
+	tx, err := s.pool.BeginTx(ctx, options)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("search the index: %w", err)
 	}
-
-	matching := newFilter(query.Stamp)
-	matching.scopes(query.Scopes)
-	if err := matching.text(query.Text); err != nil {
-		return nil, err
-	}
-	results := &Results{
-		Total: total,
-	}
-	results.Repositories, err = s.facet(ctx, matching, "r.repository", facetLimit)
+	defer func() { _ = tx.Rollback(ctx) }()
+	results, err := searchIn(ctx, s.queries.WithTx(tx), query)
 	if err != nil {
-		return nil, err
-	}
-	results.Security, err = s.facet(ctx, matching, "r.security", 0)
-	if err != nil {
-		return nil, err
-	}
-	results.Signatures, err = s.facet(ctx, matching, "r.signatures", 0)
-	if err != nil {
-		return nil, err
-	}
-	results.Types, err = s.typeFacet(ctx, matching)
-	if err != nil {
-		return nil, err
-	}
-
-	filtered := matching.clone()
-	filtered.in("r.repository", query.Repositories)
-	filtered.in(keyExpression("r.security"), query.Security)
-	filtered.in(keyExpression("r.signatures"), query.Signatures)
-	if len(query.Types) > 0 {
-		filtered.where("EXISTS (SELECT 1 FROM components c WHERE c.repository = r.repository AND c.digest = r.digest AND c.type IN ("+placeholders(len(query.Types))+"))", stringsToArgs(query.Types)...)
-	}
-	results.Matched, err = s.count(ctx, filtered)
-	if err != nil {
-		return nil, err
-	}
-	results.Results, err = s.page(ctx, filtered, query.Offset, query.Limit)
-	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("search the index: %w", err)
 	}
 	return results, nil
 }
 
+// searchIn runs query with queries, in Search's transaction.
+func searchIn(ctx context.Context, queries *db.Queries, query Query) (*Results, error) {
+	text := tsquery(query.Text)
+	total, err := queries.CountInScopes(ctx, query.Scopes)
+	if err != nil {
+		return nil, err
+	}
+	results := &Results{
+		Total: int(total),
+	}
+
+	repositoryParams := db.RepositoryCountsParams{
+		Scopes:     query.Scopes,
+		Query:      text,
+		FacetLimit: facetLimit,
+	}
+	repositoryRows, err := queries.RepositoryCounts(ctx, repositoryParams)
+	if err != nil {
+		return nil, err
+	}
+	results.Repositories = countsOf(repositoryRows)
+	securityParams := db.SecurityCountsParams{
+		Stamp:  query.Stamp,
+		Scopes: query.Scopes,
+		Query:  text,
+	}
+	securityRows, err := queries.SecurityCounts(ctx, securityParams)
+	if err != nil {
+		return nil, err
+	}
+	results.Security = countsOf(securityRows)
+	signaturesParams := db.SignaturesCountsParams{
+		Stamp:  query.Stamp,
+		Scopes: query.Scopes,
+		Query:  text,
+	}
+	signaturesRows, err := queries.SignaturesCounts(ctx, signaturesParams)
+	if err != nil {
+		return nil, err
+	}
+	results.Signatures = countsOf(signaturesRows)
+	typeParams := db.TypeCountsParams{
+		Scopes: query.Scopes,
+		Query:  text,
+	}
+	typeRows, err := queries.TypeCounts(ctx, typeParams)
+	if err != nil {
+		return nil, err
+	}
+	results.Types = countsOf(typeRows)
+
+	matchingParams := db.CountMatchingParams{
+		Stamp:        query.Stamp,
+		Scopes:       query.Scopes,
+		Query:        text,
+		Repositories: query.Repositories,
+		Security:     query.Security,
+		Signatures:   query.Signatures,
+		Types:        query.Types,
+	}
+	matched, err := queries.CountMatching(ctx, matchingParams)
+	if err != nil {
+		return nil, err
+	}
+	results.Matched = int(matched)
+	pageParams := db.SearchPageParams{
+		Stamp:        query.Stamp,
+		Scopes:       query.Scopes,
+		Query:        text,
+		Repositories: query.Repositories,
+		Security:     query.Security,
+		Signatures:   query.Signatures,
+		Types:        query.Types,
+		PageOffset:   int32(query.Offset),
+		PageLimit:    int32(query.Limit),
+	}
+	rows, err := queries.SearchPage(ctx, pageParams)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		result := Result{
+			Repository: row.Repository,
+			Tag:        row.Tag,
+			Digest:     digest.Digest(row.Digest),
+			Name:       row.Name,
+			Version:    row.Version,
+			Security:   row.Security,
+			Signatures: row.Signatures,
+		}
+		if row.Created != nil {
+			result.Created = row.Created.UTC()
+		}
+		results.Results = append(results.Results, result)
+	}
+	return results, nil
+}
+
+// countRow is a row of a query counting each value of a field.
+type countRow struct {
+	Value string
+	N     int64
+}
+
+// countsOf is the counts in rows of a query counting each value of a
+// field, each its own type to sqlc.
+func countsOf[Row ~struct {
+	Value string
+	N     int64
+}](rows []Row) []Count {
+	var counts []Count
+	for _, row := range rows {
+		counted := countRow(row)
+		count := Count{
+			Value: counted.Value,
+			Count: int(counted.N),
+		}
+		counts = append(counts, count)
+	}
+	return counts
+}
+
 // Key is a status's label as a query value, such as "no-reports" for "No
-// reports".
+// reports". schema.sql's status_key says the same.
 func Key(label string) string {
 	return strings.ReplaceAll(strings.ToLower(label), " ", "-")
 }
 
-// filter is a search's conditions on the rows CTE r: each indexed tag,
-// with its package's name, version, created time, and statuses, judged
-// under stamp or NotChecked.
-type filter struct {
-	stamp      string
-	conditions []string
-	args       []any
-}
-
-func newFilter(stamp string) filter {
-	return filter{stamp: stamp}
-}
-
-// clone copies f, so conditions added to the copy aren't added to f.
-func (f filter) clone() filter {
-	copied := filter{
-		stamp:      f.stamp,
-		conditions: slices.Clone(f.conditions),
-		args:       slices.Clone(f.args),
-	}
-	return copied
-}
-
-func (f *filter) where(condition string, args ...any) {
-	f.conditions = append(f.conditions, condition)
-	f.args = append(f.args, args...)
-}
-
-// in requires expression to be one of values, if there are any.
-func (f *filter) in(expression string, values []string) {
-	if len(values) == 0 {
-		return
-	}
-	f.where(expression+" IN ("+placeholders(len(values))+")", stringsToArgs(values)...)
-}
-
-// scopes requires the repository to be in one of scopes.
-func (f *filter) scopes(scopes []string) {
-	if len(scopes) == 0 {
-		return
-	}
-	var alternatives []string
-	var args []any
-	for _, scope := range scopes {
-		alternatives = append(alternatives, `(r.repository = ? OR r.repository LIKE ? ESCAPE '\')`)
-		args = append(args, scope, escapeLike(scope)+"/%")
-	}
-	f.where("("+strings.Join(alternatives, " OR ")+")", args...)
-}
-
-// text requires the package's text to hold each word of text, as a
-// prefix of one of its words.
-func (f *filter) text(text string) error {
-	words := strings.Fields(text)
-	if len(words) == 0 {
-		return nil
-	}
+// tsquery is the tsquery matching each word of text, lowercased, as a
+// prefix of one of a package's words, or "" for no words. Each is quoted,
+// so it's matched as it is, whatever it holds.
+func tsquery(text string) string {
+	quote := strings.NewReplacer(`\`, `\\`, `'`, `''`)
 	var terms []string
-	for _, word := range words {
-		terms = append(terms, `"`+strings.ReplaceAll(word, `"`, `""`)+`"*`)
+	for _, word := range strings.Fields(strings.ToLower(text)) {
+		terms = append(terms, "'"+quote.Replace(word)+"':*")
 	}
-	f.where("(r.repository, r.digest) IN (SELECT repository, digest FROM search WHERE search MATCH ?)", strings.Join(terms, " "))
-	return nil
+	return strings.Join(terms, " & ")
 }
 
-// rowsCTE is every indexed tag of a package, with its package's name,
-// version, created time, and statuses, a status judged under other rules
-// than the two stamp arguments' being NotChecked.
-const rowsCTE = `WITH r AS (
-	SELECT t.repository, t.tag, t.digest, p.name, p.version, p.created,
-		CASE WHEN p.security_stamp = ? AND p.security IS NOT NULL THEN p.security ELSE '` + NotChecked + `' END AS security,
-		CASE WHEN p.signatures_stamp = ? AND p.signatures IS NOT NULL THEN p.signatures ELSE '` + NotChecked + `' END AS signatures
-	FROM tags t JOIN packages p ON p.repository = t.repository AND p.digest = t.digest AND p.is_package = 1
-) `
-
-// query is a statement selecting columns from r, with join added after
-// it, under f's conditions, then tail, and its arguments.
-func (f filter) query(columns, join, tail string) (string, []any) {
-	statement := rowsCTE + "SELECT " + columns + " FROM r " + join
-	if len(f.conditions) > 0 {
-		statement += " WHERE " + strings.Join(f.conditions, " AND ")
-	}
-	statement += " " + tail
-	args := []any{f.stamp, f.stamp}
-	args = append(args, f.args...)
-	return statement, args
-}
-
-// keyExpression is a status column's value as a Key.
-func keyExpression(column string) string {
-	return "replace(lower(" + column + "), ' ', '-')"
-}
-
-func (s *Store) count(ctx context.Context, f filter) (int, error) {
-	statement, args := f.query("count(*)", "", "")
-	var count int
-	if err := s.db.QueryRowContext(ctx, statement, args...).Scan(&count); err != nil {
-		return 0, fmt.Errorf("search the index: %w", err)
-	}
-	return count, nil
-}
-
-// facet counts the results f matches by column, most first, up to limit
-// if it's above zero.
-func (s *Store) facet(ctx context.Context, f filter, column string, limit int) ([]Count, error) {
-	tail := "GROUP BY value ORDER BY n DESC, value"
-	if limit > 0 {
-		tail += fmt.Sprintf(" LIMIT %d", limit)
-	}
-	statement, args := f.query(column+" AS value, count(*) AS n", "", tail)
-	return s.counts(ctx, statement, args)
-}
-
-// typeFacet counts the results f matches with a component of each type.
-func (s *Store) typeFacet(ctx context.Context, f filter) ([]Count, error) {
-	typed := f.clone()
-	typed.where("c.type != ''")
-	statement, args := typed.query(
-		"c.type AS value, count(DISTINCT r.repository || ':' || r.tag) AS n",
-		"JOIN components c ON c.repository = r.repository AND c.digest = r.digest",
-		"GROUP BY value ORDER BY n DESC, value",
-	)
-	return s.counts(ctx, statement, args)
-}
-
-func (s *Store) counts(ctx context.Context, statement string, args []any) ([]Count, error) {
-	rows, err := s.db.QueryContext(ctx, statement, args...)
-	if err != nil {
-		return nil, fmt.Errorf("count search results: %w", err)
-	}
-	defer rows.Close()
-	var counts []Count
-	for rows.Next() {
-		var entry Count
-		if err := rows.Scan(&entry.Value, &entry.Count); err != nil {
-			return nil, err
-		}
-		counts = append(counts, entry)
-	}
-	return counts, rows.Err()
-}
-
-// page lists the results f matches, newest package first, then by
-// repository and tag.
-func (s *Store) page(ctx context.Context, f filter, offset, limit int) ([]Result, error) {
-	statement, args := f.query(
-		"r.repository, r.tag, r.digest, r.name, r.version, r.created, r.security, r.signatures",
-		"",
-		"ORDER BY r.created DESC, r.repository, r.tag LIMIT ? OFFSET ?",
-	)
-	args = append(args, limit, offset)
-	rows, err := s.db.QueryContext(ctx, statement, args...)
-	if err != nil {
-		return nil, fmt.Errorf("search the index: %w", err)
-	}
-	defer rows.Close()
-	var results []Result
-	for rows.Next() {
-		var result Result
-		var dgst string
-		var created int64
-		if err := rows.Scan(&result.Repository, &result.Tag, &dgst, &result.Name, &result.Version, &created, &result.Security, &result.Signatures); err != nil {
-			return nil, err
-		}
-		result.Digest = digest.Digest(dgst)
-		if created != 0 {
-			result.Created = time.Unix(created, 0).UTC()
-		}
-		results = append(results, result)
-	}
-	return results, rows.Err()
-}
-
-// placeholders is count "?" parameters, comma-separated.
-func placeholders(count int) string {
-	return strings.TrimSuffix(strings.Repeat("?, ", count), ", ")
-}
-
-// write runs fn in a transaction.
-func (s *Store) write(ctx context.Context, fn func(tx *sql.Tx) error) error {
-	tx, err := s.db.BeginTx(ctx, nil)
+// write runs fn in a transaction holding repository's lock, so servers
+// sharing the index don't interleave their writes to it.
+func (s *Store) write(ctx context.Context, repository string, fn func(queries *db.Queries) error) error {
+	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("write the index: %w", err)
 	}
-	if err := fn(tx); err != nil {
-		return errors.Join(fmt.Errorf("write the index: %w", err), tx.Rollback())
+	queries := s.queries.WithTx(tx)
+	err = queries.LockRepository(ctx, repository)
+	if err == nil {
+		err = fn(queries)
 	}
-	if err := tx.Commit(); err != nil {
+	if err != nil {
+		return errors.Join(fmt.Errorf("write the index: %w", err), tx.Rollback(ctx))
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("write the index: %w", err)
 	}
 	return nil
 }
 
-// refreshText rewrites the searchable text of the package dgst names in
-// repository: its repository, tags, name, version, and components.
-func refreshText(ctx context.Context, tx *sql.Tx, repository, dgst string) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM search WHERE repository = ? AND digest = ?`, repository, dgst); err != nil {
-		return err
+// refreshWords rewrites what a search matches of the package dgst names
+// in repository: its repository, tags, name, version, and components.
+func refreshWords(ctx context.Context, queries *db.Queries, repository, dgst string) error {
+	packageParams := db.PackageOfParams{
+		Repository: repository,
+		Digest:     dgst,
 	}
-	var isPackage bool
-	var name, version string
-	row := tx.QueryRowContext(ctx, `SELECT is_package, name, version FROM packages WHERE repository = ? AND digest = ?`, repository, dgst)
-	err := row.Scan(&isPackage, &name, &version)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && !isPackage) {
+	pkg, err := queries.PackageOf(ctx, packageParams)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !pkg.IsPackage) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	words := []string{repository, name, version}
-	tags, err := queryStrings(ctx, tx, `SELECT tag FROM tags WHERE repository = ? AND digest = ?`, repository, dgst)
+	words := []string{repository, pkg.Name, pkg.Version}
+	tagsParams := db.TagsOfParams{
+		Repository: repository,
+		Digest:     dgst,
+	}
+	tags, err := queries.TagsOf(ctx, tagsParams)
 	if err != nil {
 		return err
 	}
 	words = append(words, tags...)
-	rows, err := tx.QueryContext(ctx, `SELECT name, version, type, purl FROM components WHERE repository = ? AND digest = ?`, repository, dgst)
+	componentsParams := db.ComponentsOfParams{
+		Repository: repository,
+		Digest:     dgst,
+	}
+	components, err := queries.ComponentsOf(ctx, componentsParams)
 	if err != nil {
 		return err
 	}
-	for rows.Next() {
-		var componentName, componentVersion, componentType, purl string
-		if err := rows.Scan(&componentName, &componentVersion, &componentType, &purl); err != nil {
-			_ = rows.Close()
-			return err
-		}
-		words = append(words, componentName, componentVersion, componentType, purl)
+	for _, component := range components {
+		words = append(words, component.Name, component.Version, component.Type, component.Purl)
 	}
-	if err := rows.Close(); err != nil {
-		return err
+	params := db.SetWordsParams{
+		Repository: repository,
+		Digest:     dgst,
+		Words:      lexemes(words),
 	}
-	// Each word's pieces are words of their own too, so "gitlab" finds
-	// "registry.example.com/demo/gitlab", and "hooktest" finds
-	// "1.0.0-hooktest", while "gitlab-exp" still finds "gitlab-exporter".
-	var pieces []string
-	for _, word := range words {
-		split := strings.FieldsFunc(word, isSeparator)
-		if len(split) > 1 {
-			pieces = append(pieces, split...)
-		}
-	}
-	words = append(words, pieces...)
-	words = slices.DeleteFunc(words, func(word string) bool { return word == "" })
-	_, err = tx.ExecContext(ctx, `INSERT INTO search (repository, digest, body) VALUES (?, ?, ?)`, repository, dgst, strings.Join(words, " "))
-	return err
+	return queries.SetWords(ctx, params)
 }
 
-// isSeparator reports whether r separates the pieces of a word the
-// search tokenizer keeps whole, such as a purl or a tag.
+// lexemes are words as a search matches them: lowercased, each with its
+// pieces as words of their own, so "gitlab" finds
+// "registry.example.com/demo/gitlab", and "hooktest" finds
+// "1.0.0-hooktest", while "gitlab-exp" still finds "gitlab-exporter".
+func lexemes(words []string) []string {
+	var all []string
+	for _, word := range words {
+		word = strings.ToLower(word)
+		all = append(all, word)
+		pieces := strings.FieldsFunc(word, isSeparator)
+		if len(pieces) > 1 {
+			all = append(all, pieces...)
+		}
+	}
+	all = slices.DeleteFunc(all, func(word string) bool { return word == "" || len(word) > maxWordBytes })
+	slices.Sort(all)
+	return slices.Compact(all)
+}
+
+// isSeparator reports whether r separates the pieces of a word, such as
+// a purl or a tag.
 func isSeparator(r rune) bool {
 	return strings.ContainsRune("-_.@:/", r)
-}
-
-// forgetDigest forgets the digest dgst in repository.
-func forgetDigest(ctx context.Context, tx *sql.Tx, repository, dgst string) error {
-	for _, statement := range []string{
-		`DELETE FROM search WHERE repository = ? AND digest = ?`,
-		`DELETE FROM components WHERE repository = ? AND digest = ?`,
-		`DELETE FROM packages WHERE repository = ? AND digest = ?`,
-	} {
-		if _, err := tx.ExecContext(ctx, statement, repository, dgst); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// digestsOf lists the digests repository's tags name.
-func digestsOf(ctx context.Context, tx *sql.Tx, repository string) ([]string, error) {
-	return queryStrings(ctx, tx, `SELECT DISTINCT digest FROM tags WHERE repository = ?`, repository)
-}
-
-func queryStrings(ctx context.Context, tx *sql.Tx, query string, args ...any) ([]string, error) {
-	rows, err := tx.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var values []string
-	for rows.Next() {
-		var value string
-		if err := rows.Scan(&value); err != nil {
-			return nil, err
-		}
-		values = append(values, value)
-	}
-	return values, rows.Err()
-}
-
-// escapeLike escapes s for a LIKE pattern escaped with "\".
-func escapeLike(s string) string {
-	replacer := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
-	return replacer.Replace(s)
-}
-
-func stringsToArgs(values []string) []any {
-	args := make([]any, 0, len(values))
-	for _, value := range values {
-		args = append(args, value)
-	}
-	return args
-}
-
-// unixOf is t in Unix seconds, or 0 for the zero time.
-func unixOf(t time.Time) int64 {
-	if t.IsZero() {
-		return 0
-	}
-	return t.Unix()
 }

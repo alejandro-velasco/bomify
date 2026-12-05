@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -24,6 +23,7 @@ import (
 	"github.com/platform-tooling/bomify/internal/oci/transfer"
 	"github.com/platform-tooling/bomify/internal/security"
 	"github.com/platform-tooling/bomify/internal/signature"
+	"github.com/platform-tooling/bomify/internal/testutil/pgtest"
 	"github.com/platform-tooling/bomify/internal/web/catalog"
 	"github.com/platform-tooling/bomify/internal/web/download"
 	"github.com/platform-tooling/bomify/internal/web/index"
@@ -68,7 +68,7 @@ func startServer(t *testing.T, open catalog.Opener, dataDir string) *httptest.Se
 	if err != nil {
 		t.Fatalf("download.New() error = %v", err)
 	}
-	store, err := index.Open(filepath.Join(t.TempDir(), "index.db"))
+	store, err := index.Open(context.Background(), pgtest.URL(), pgtest.Schema(t))
 	if err != nil {
 		t.Fatalf("index.Open() error = %v", err)
 	}

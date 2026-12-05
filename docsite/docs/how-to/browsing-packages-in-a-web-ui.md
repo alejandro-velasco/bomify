@@ -28,12 +28,21 @@ publishes it for every platform bomify's published for, and
 [Installation](../getting-started/installation.md#download-a-release)
 covers downloading it.
 
+It keeps its search index in [PostgreSQL](https://www.postgresql.org/),
+14 or later: give it a database, and a user who can create a schema in
+it, where it creates `bomify_ui` and its tables when it starts. Name the
+database with `--database-url`, or with libpq's environment variables
+(`PGHOST`, `PGDATABASE`, `PGUSER`, and so on); keep the password in
+`PGPASSWORD` or a `PGPASSFILE`, not the URL, where anyone listing
+processes could read it.
+
 Name the registry it serves with `--registry`: a whole registry, or a
 repository path in one, such as a team's, serving every repository
 under it. It serves only those, and you can name several:
 
 ```sh
-bomify-ui --registry registry.example.com/team
+bomify-ui --registry registry.example.com/team \
+  --database-url postgres://bomify@db.example.com/bomify
 ```
 
 It assumes a [CNCF Distribution](https://distribution.github.io/distribution/)
@@ -54,9 +63,10 @@ or to one registry's packages. `--listen` picks another address, such
 as `127.0.0.1:9000`.
 
 The first time it starts, it crawls the registry, and the home page
-fills in as it goes. It keeps what it finds in an index in
-`--cache-dir`, so a restart searches at once, and crawls again every
-`--crawl-interval` (30 minutes by default), reading only what's new.
+fills in as it goes. Since the index is kept in the database, a restart
+searches at once, and several servers can share one index, for
+availability. It crawls again every `--crawl-interval` (30 minutes by
+default), reading only what's new.
 
 The bomify container image doesn't include it, but its plugins are
 what it needs to judge packages, so it runs in that image with the
@@ -65,8 +75,9 @@ Linux binary mounted in:
 ```sh
 docker run --rm -p 8080:8080 \
   -v "$(pwd)/bomify-ui-<version>-linux-amd64:/usr/local/bin/bomify-ui:ro" \
-  --entrypoint bomify-ui ghcr.io/platform-tooling/bomify:<version> \
-  --registry registry.example.com/team
+  -e PGPASSWORD --entrypoint bomify-ui ghcr.io/platform-tooling/bomify:<version> \
+  --registry registry.example.com/team \
+  --database-url postgres://bomify@db.example.com/bomify
 ```
 
 ### See pushes as they happen

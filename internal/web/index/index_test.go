@@ -2,7 +2,7 @@ package index
 
 import (
 	"context"
-	"path/filepath"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -10,12 +10,23 @@ import (
 
 	"github.com/opencontainers/go-digest"
 
+	"github.com/platform-tooling/bomify/internal/testutil/pgtest"
 	"github.com/platform-tooling/bomify/internal/web/catalog"
 )
 
+func TestMain(m *testing.M) {
+	pgtest.Main(m)
+}
+
 func openStore(t *testing.T) *Store {
 	t.Helper()
-	store, err := Open(filepath.Join(t.TempDir(), "index.db"))
+	return openSchema(t, pgtest.Schema(t))
+}
+
+// openSchema opens the index in schema, closed when t ends.
+func openSchema(t *testing.T, schema string) *Store {
+	t.Helper()
+	store, err := Open(context.Background(), pgtest.URL(), schema)
 	if err != nil {
 		t.Fatalf("Open() error = %v", err)
 	}
@@ -267,46 +278,73 @@ func TestAPackageThatIsntOneIsKnownButNotFound(t *testing.T) {
 }
 
 func TestTheIndexOutlivesItsStore(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "index.db")
-	store, err := Open(path)
-	if err != nil {
-		t.Fatalf("Open() error = %v", err)
-	}
+	schema := pgtest.Schema(t)
+	store := openSchema(t, schema)
 	putPackage(t, store, "registry.example.com/team/app", "app", time.Time{}, []string{"1.0"})
 	if err := store.Close(); err != nil {
 		t.Fatalf("Close() error = %v", err)
 	}
 
-	reopened, err := Open(path)
-	if err != nil {
-		t.Fatalf("Open() again error = %v", err)
-	}
-	t.Cleanup(func() { _ = reopened.Close() })
+	reopened := openSchema(t, schema)
 	if results := search(t, reopened, Query{}); results.Matched != 1 {
 		t.Errorf("found %d after reopening, want 1", results.Matched)
 	}
 }
 
 func TestAnIndexOfAnotherFormatIsBuiltAfresh(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "index.db")
-	store, err := Open(path)
-	if err != nil {
-		t.Fatalf("Open() error = %v", err)
-	}
+	schema := pgtest.Schema(t)
+	store := openSchema(t, schema)
 	putPackage(t, store, "registry.example.com/team/app", "app", time.Time{}, []string{"1.0"})
-	if _, err := store.db.Exec(`PRAGMA user_version = 0`); err != nil {
+	if _, err := store.pool.Exec(context.Background(), `UPDATE format SET version = 0`); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Close(); err != nil {
-		t.Fatalf("Close() error = %v", err)
-	}
 
-	reopened, err := Open(path)
-	if err != nil {
-		t.Fatalf("Open() again error = %v", err)
-	}
-	t.Cleanup(func() { _ = reopened.Close() })
+	reopened := openSchema(t, schema)
 	if results := search(t, reopened, Query{}); results.Matched != 0 {
 		t.Errorf("found %d in an index of another format, want it dropped", results.Matched)
+	}
+}
+
+func TestSearchMatchesAnyTextAsItIs(t *testing.T) {
+	store := openStore(t)
+	putPackage(t, store, "registry.example.com/team/app", "App", time.Time{}, []string{"1.0"})
+
+	for _, text := range []string{`APP`, `'`, `\`, `a'pp`, `:*`, `!app | app`, `app & (`} {
+		results := search(t, store, Query{Text: text})
+		if text == "APP" && results.Matched != 1 {
+			t.Errorf("search %q found %d, want the package, ignoring case", text, results.Matched)
+		}
+		if text != "APP" && results.Matched != 0 {
+			t.Errorf("search %q found %d, want nothing", text, results.Matched)
+		}
+	}
+}
+
+func TestStoresSharingAnIndexWriteOneAtATime(t *testing.T) {
+	schema := pgtest.Schema(t)
+	first := openSchema(t, schema)
+	second := openSchema(t, schema)
+	ctx := context.Background()
+
+	// Both index the same repository at once, as two servers would.
+	errs := make(chan error, 20)
+	for i := range 10 {
+		for _, store := range []*Store{first, second} {
+			go func() {
+				tags := map[string]digest.Digest{
+					"1.0": digestOf(fmt.Sprint(i)),
+				}
+				errs <- store.SetTags(ctx, "registry.example.com/team/app", tags)
+			}()
+		}
+	}
+	for range 20 {
+		if err := <-errs; err != nil {
+			t.Errorf("SetTags() error = %v", err)
+		}
+	}
+	repositories, err := second.Repositories(ctx, func(string) bool { return true })
+	if err != nil || !slices.Equal(repositories, []string{"registry.example.com/team/app"}) {
+		t.Errorf("Repositories() = %v, %v; want the one", repositories, err)
 	}
 }
