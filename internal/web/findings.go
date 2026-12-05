@@ -168,7 +168,7 @@ func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusBadRequest, "Not a package reference", err.Error())
 		return
 	}
-	if !slices.Contains(s.repositories, repository) {
+	if !s.serves(repository) {
 		s.renderError(w, r, http.StatusNotFound, "Not found", repository+" isn't a repository this server serves.")
 		return
 	}
@@ -201,6 +201,7 @@ func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusBadGateway, "Couldn't judge "+pkg.Ref(), err.Error())
 		return
 	}
+	s.recordSecurity(r.Context(), pkg, judged)
 	filter := parseFindingsFilter(r.URL.Query())
 	view := newFindingsView(pkg, judged, filter)
 	s.render(w, r, http.StatusOK, "findings", view)

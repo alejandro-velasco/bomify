@@ -10,6 +10,22 @@ import (
 	"github.com/platform-tooling/bomify/internal/auth"
 )
 
+// NewRegistry builds a remote.Registry for host, such as
+// "registry.example.com", authenticating as New does, for listing its
+// repositories.
+func NewRegistry(host string) (*remote.Registry, error) {
+	reg, err := remote.NewRegistry(host)
+	if err != nil {
+		return nil, fmt.Errorf("parse registry %s: %w", host, err)
+	}
+	client, err := auth.Client()
+	if err != nil {
+		return nil, err
+	}
+	reg.Client = client
+	return reg, nil
+}
+
 // New builds a remote.Repository for ref, authenticating with whatever
 // credentials internal/auth has for its registry. A registry with no
 // stored credentials is accessed anonymously.

@@ -144,6 +144,12 @@ func (c *Catalog) Package(ctx context.Context, repository string, dgst digest.Di
 	return pkg, nil
 }
 
+// Read reads the package dgst names in repository, as Package does, but
+// without caching it, for reading a registry's every package once.
+func (c *Catalog) Read(ctx context.Context, repository string, dgst digest.Digest) (*Package, error) {
+	return c.readPackage(ctx, repository, dgst)
+}
+
 // readPackage reads the package dgst names in repository.
 func (c *Catalog) readPackage(ctx context.Context, repository string, dgst digest.Digest) (*Package, error) {
 	repo, err := c.repository(repository)

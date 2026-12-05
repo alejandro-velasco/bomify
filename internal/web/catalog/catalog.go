@@ -93,6 +93,14 @@ func New(open Opener, tagTTL time.Duration) *Catalog {
 	return catalog
 }
 
+// Forget drops repository's cached tags, so Tags lists them again, as
+// when the registry says they changed.
+func (c *Catalog) Forget(repository string) {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	delete(c.tags, repository)
+}
+
 // Tags lists repository's tags, newest package first, then by name. Tags
 // of the OCI referrers tag schema ("sha256-<digest>"), which name a
 // package's signatures and reports rather than a package, are left out.
