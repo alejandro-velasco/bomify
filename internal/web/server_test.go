@@ -169,6 +169,17 @@ func TestRoutes(t *testing.T) {
 			wantType:    "text/css",
 			wantContent: []string{".badge.experimental"},
 		},
+		{
+			path:        "/static/logo-mark.svg",
+			wantStatus:  http.StatusOK,
+			wantType:    "image/svg+xml",
+			wantContent: []string{"bomify: a document marked B"},
+		},
+		{
+			path:       "/static/favicon.png",
+			wantStatus: http.StatusOK,
+			wantType:   "image/png",
+		},
 	} {
 		t.Run(test.path, func(t *testing.T) {
 			status, header, body := get(t, server, test.path)
