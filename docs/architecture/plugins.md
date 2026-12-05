@@ -52,7 +52,7 @@ passes on whether bomify's log goes to a terminal.
 `build` also passes `pull` a `--progress` file, `logs/<purlHash>.progress`,
 created and deleted the same way. It tails it as the log, and shows each
 part the plugin reports there as a bar of its own, alongside the bars
-of OCI transfers (`cmd/multibar.go`), or a spinner until the plugin
+of OCI transfers (`cmd/bomify/multibar.go`), or a spinner until the plugin
 reports one. Under the bars, bomify's log lines, the plugin's among
 them, print above them (`logging.SetOutput`).
 

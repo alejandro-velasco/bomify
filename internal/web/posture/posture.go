@@ -1,4 +1,4 @@
-// Package posture judges a package's security posture for bomify serve:
+// Package posture judges a package's security posture for bomify-ui:
 // whether its published vulnerability reports pass the scan policy rule
 // that applies to it, as bomify pull's gate would judge them.
 package posture

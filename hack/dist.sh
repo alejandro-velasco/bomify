@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Cross-compiles bomify for each platform in RELEASE_PLATFORMS as a bare,
-# ready-to-run binary per platform —
-# DIST_DIR/bomify-<version>-<os>-<arch>[.exe] — alongside a checksums.txt
-# covering all of them. Invoked by `make dist`, which supplies VERSION,
+# Cross-compiles each binary in cmd/, bomify and bomify-ui, for each
+# platform in RELEASE_PLATFORMS as a bare, ready-to-run binary per
+# platform — DIST_DIR/<name>-<version>-<os>-<arch>[.exe] — alongside a
+# checksums.txt covering all of them. Invoked by `make dist`, which supplies VERSION,
 # LDFLAGS, DIST_DIR and RELEASE_PLATFORMS as environment variables.
 #
 # Plugins aren't part of a release: they're published as plugin packages
@@ -26,7 +26,9 @@ for platform in $RELEASE_PLATFORMS; do
 	ext=""
 	[ "$os" = "windows" ] && ext=".exe"
 
-	GOOS="$os" GOARCH="$arch" CGO_ENABLED=0 go build -ldflags "$LDFLAGS" -o "$dist_dir/bomify-$VERSION-$os-$arch$ext" .
+	for name in bomify bomify-ui; do
+		GOOS="$os" GOARCH="$arch" CGO_ENABLED=0 go build -ldflags "$LDFLAGS" -o "$dist_dir/$name-$VERSION-$os-$arch$ext" "./cmd/$name"
+	done
 done
 
 (cd "$dist_dir" && sha256sum -- bomify-* > checksums.txt)

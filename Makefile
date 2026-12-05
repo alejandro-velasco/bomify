@@ -4,7 +4,9 @@
 #
 #################################################################################
 
+# Each binary is built from cmd/<name>: the CLI, and the experimental web UI.
 BINARY := bin/bomify
+UI_BINARY := bin/bomify-ui
 
 VERSION    := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT     := $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
@@ -74,11 +76,13 @@ RELEASE_PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/a
 
 .PHONY: build build-container container-prebuilt container-bomify container-plugins push-container build-renovate-container push-renovate-container plugins go-plugins rust-plugins dist prebuilt-plugins prebuilt-go-plugins prebuilt-rust-plugins plugin-packages push-plugin-packages docs diagrams docs-site-sync docs-site docs-site-serve install install-bin install-plugins test test-go test-rust fuzz cover-transfer tidy clean
 
-# build builds bomify for this machine, statically (CGO_ENABLED=0), as a
-# release does (see dist), so it runs anywhere a release's does, the
-# container image included (see .github/workflows/build.yml).
+# build builds bomify and bomify-ui for this machine, statically
+# (CGO_ENABLED=0), as a release does (see dist), so they run anywhere a
+# release's do, the container image included (see
+# .github/workflows/build.yml).
 build:
-	CGO_ENABLED=0 go build -ldflags "$(LDFLAGS)" -o $(BINARY) .
+	CGO_ENABLED=0 go build -ldflags "$(LDFLAGS)" -o $(BINARY) ./cmd/bomify
+	CGO_ENABLED=0 go build -ldflags "$(LDFLAGS)" -o $(UI_BINARY) ./cmd/bomify-ui
 
 # build-container builds the image, compiling nothing: bomify from
 # CONTAINER_BOMIFY_DIR, and plugins that are the ones a release published,
@@ -107,7 +111,7 @@ container-prebuilt: container-bomify container-plugins
 # built on a linux/amd64 runner.
 container-bomify:
 	GOOS=$(word 1,$(subst /, ,$(CONTAINER_PLATFORM))) GOARCH=$(word 2,$(subst /, ,$(CONTAINER_PLATFORM))) CGO_ENABLED=0 \
-		go build -ldflags "$(LDFLAGS)" -o $(CONTAINER_BOMIFY_DIR)/bomify .
+		go build -ldflags "$(LDFLAGS)" -o $(CONTAINER_BOMIFY_DIR)/bomify ./cmd/bomify
 
 # container-plugins builds every plugin for CONTAINER_PLATFORM into
 # PREBUILT_PLUGINS_DIR, statically, for build-container. The Rust ones need
@@ -178,10 +182,10 @@ $(RUST_PLUGIN_TARGETS): plugin-%:
 	OUT_DIR=$(PLUGIN_BUILD_DIR) PLUGINS=plugins/bomify-plugin-$* hack/build-rust-plugins.sh
 	mkdir -p bin && cp $(PLUGIN_BUILD_DIR)/$*/$(subst /,-,$(HOST_PLATFORM))/* bin/
 
-# dist cross-compiles bomify (not its plugins — see plugin-packages) for
-# each of RELEASE_PLATFORMS, as a bare binary per platform,
-# $(DIST_DIR)/bomify-<version>-<os>-<arch>[.exe], alongside a checksums.txt
-# covering all of them. See hack/dist.sh.
+# dist cross-compiles bomify and bomify-ui (not the plugins — see
+# plugin-packages) for each of RELEASE_PLATFORMS, as a bare binary per
+# platform, $(DIST_DIR)/<name>-<version>-<os>-<arch>[.exe], alongside a
+# checksums.txt covering all of them. See hack/dist.sh.
 dist: clean
 	VERSION=$(VERSION) LDFLAGS="$(LDFLAGS)" DIST_DIR=$(DIST_DIR) RELEASE_PLATFORMS="$(RELEASE_PLATFORMS)" hack/dist.sh
 
@@ -232,10 +236,12 @@ plugin-packages:
 push-plugin-packages: build
 	BOMIFY=$(BINARY) VERSION=$(VERSION) PACKAGES_DIR=$(PLUGIN_PACKAGES_DIR) PLUGIN_REGISTRY=$(PLUGIN_REGISTRY) hack/push-plugin-packages.sh
 
-# docs regenerates the CLI reference (see the --docs-dir flag in cmd/root.go).
+# docs regenerates the CLI reference, bomify's and bomify-ui's (see the
+# --docs-dir flag in cmd/bomify/root.go and cmd/bomify-ui/main.go).
 docs:
 	mkdir -p docs/reference
-	go run . --docs-dir docs/reference
+	go run ./cmd/bomify --docs-dir docs/reference
+	go run ./cmd/bomify-ui --docs-dir docs/reference
 
 # diagrams renders every docs/diagrams/*.mmd source to an .svg file
 # alongside it. See hack/diagrams.sh.

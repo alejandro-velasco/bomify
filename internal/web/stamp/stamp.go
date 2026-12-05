@@ -1,5 +1,5 @@
 // Package stamp says when the data directory's rules last changed, for
-// bomify serve to cache what it judges by them until they do.
+// bomify-ui to cache what it judges by them until they do.
 package stamp
 
 import (

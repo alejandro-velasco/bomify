@@ -1,4 +1,4 @@
-// Package signers says who signed a package for bomify serve, as the
+// Package signers says who signed a package for bomify-ui, as the
 // trust rule that applies to it verifies them, and what its build
 // provenance says.
 package signers

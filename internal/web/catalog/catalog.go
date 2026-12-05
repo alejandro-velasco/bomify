@@ -1,4 +1,4 @@
-// Package catalog reads the packages in the repositories bomify serve
+// Package catalog reads the packages in the repositories bomify-ui
 // browses, caching what it reads: a tag's package for a while, since a tag
 // can move, and anything read by digest for good, since it can't.
 package catalog

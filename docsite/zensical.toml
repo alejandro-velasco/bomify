@@ -66,7 +66,6 @@ nav = [
           { "bomify security vex list" = "usage/reference/bomify_security_vex_list.md" },
           { "bomify security vex remove" = "usage/reference/bomify_security_vex_remove.md" },
       ] },
-      { "bomify serve" = "usage/reference/bomify_serve.md" },
       { "bomify sign" = "usage/reference/bomify_sign.md" },
       { "bomify signer" = [
           { "bomify signer" = "usage/reference/bomify_signer.md" },
@@ -111,6 +110,7 @@ nav = [
           { "bomify completion zsh" = "usage/reference/bomify_completion_zsh.md" },
       ] },
       { "bomify version" = "usage/reference/bomify_version.md" },
+      { "bomify-ui (experimental)" = "usage/reference/bomify-ui.md" },
   ] },
   { "Development" = [
       "development/index.md",
