@@ -71,9 +71,24 @@ The difference from pull: pull's gate scans afresh, and never trusts a
 published scan. The page judges the published one, and says so.
 
 A package with no rule, or a rule with no failing condition, is
-**No rule**. One with no usable scan is **No reports**, with why. Either
-way the page counts everything the scan finds by severity
-(`security.Gate{FailOn: SeverityInfo}`).
+**No rule**. One with no usable scan is **No reports**, with why.
+
+The posture also lists every finding (`posture.Detail`): one per
+vulnerability, scanner, and package a report says it affects (a
+report's `affects` refs, resolved against the packages it unpacked its
+component into), with the scanner's recommendation. Each is judged with
+the same evaluations: **Exempted** if VEX exempts it at any severity
+(`security.Gate{FailOn: SeverityInfo}`), **Failing** if the rule's
+evaluation fails it, **Below threshold** if not, and **Not judged**
+where no rule can fail the package. Its severity is
+`security.SeverityOf`, the gate's own.
+
+A package's page sums these up: its findings by severity, how many fail
+and how many VEX exempts, each linking to its **findings page**
+(`/findings/<repository>@<digest>`), which lists them, filtered by
+severity, status, tool, component, package type, or a search of IDs and
+packages, from its query, 200 at a time. Every count is of findings, so
+each matches the list it links to.
 
 ## Signatures and provenance
 

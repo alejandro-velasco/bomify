@@ -88,7 +88,7 @@ Open a tag on a repository's page. Its page shows:
 | Section | What it says |
 | --- | --- |
 | **Pull** | The command pulling the package, pinned by digest, and its download. |
-| **Security** | Pass or Fail against the matching rule, the vulnerabilities that fail it, the ones VEX exempts and the statements that do, and everything the scan finds, by severity. **No reports** means there's no published scan, or none a trust rule can verify. |
+| **Security** | Pass or Fail against the matching rule, with a summary of the published scan: its findings by severity, how many fail the rule, how many VEX exempts, and the components it has no report of, each linking to its findings. **No reports** means there's no published scan, or none a trust rule can verify. |
 | **Signatures** | Each of the matching trust rule's signers, with the identity it verified, such as a keyless certificate's workflow, or why it didn't, and whether enough did. Then the build provenance: who attested it, and what built the package, where, and when. |
 | **Components** | Each component's version, type, platform, and size, the command pulling it with its own tool (`docker pull`, `helm pull`, or `oras pull`), and its download. |
 
@@ -99,7 +99,22 @@ instead, so the two can differ once new vulnerabilities are known.
 Once you've opened a package, its repository's page shows its security
 and signature status too.
 
-## 4. Download a package
+## 4. Look into its findings
+
+A package's **findings** page lists every vulnerability its published
+scan finds, one per affected package inside each component, most severe
+first: its severity, how the rule judges it (**Failing**, **Exempted by
+VEX** with the statement that says so, **Below threshold**, or **Not
+judged** where no rule applies), the component and package it's in, the
+fix the scanner suggests, and the scanner that found it.
+
+Filter it, from the top of the page, by severity, status, tool,
+component, and package type, such as `deb` or `golang`, or search by
+vulnerability ID or package name. Each option shows how many findings
+have it. A filtered page's address keeps its filter, so it can be
+shared.
+
+## 5. Download a package
 
 **Download the package** gives a tarball holding the package exactly as
 it's published, its signatures, scan reports, VEX, and provenance

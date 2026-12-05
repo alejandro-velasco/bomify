@@ -311,3 +311,125 @@ button.copy[hidden] {
   left: -1000px;
   opacity: 0;
 }
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 2rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.severities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+a.severity-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--fg);
+  text-decoration: none;
+}
+
+a.severity-count .severity {
+  font-size: 1.2rem;
+}
+
+a.severity-count:hover {
+  border-color: var(--accent);
+}
+
+.tallies {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.small {
+  font-size: 0.85em;
+}
+
+form.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1.25rem;
+  margin: 1rem 0;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+form.filters fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+  flex-basis: 100%;
+}
+
+form.filters legend,
+form.filters label {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+form.filters legend {
+  margin-bottom: 0.25rem;
+}
+
+form.filters label:not(.check) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+form.filters label.check {
+  color: var(--fg);
+  font-size: 0.9rem;
+}
+
+form.filters select,
+form.filters input[type="search"],
+form.filters button {
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+}
+
+form.filters select {
+  max-width: 18rem;
+}
+
+form.filters .actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+form.filters button {
+  font-weight: 600;
+  border-color: var(--accent);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+table.findings td {
+  vertical-align: top;
+}
+
+nav.pages {
+  display: flex;
+  justify-content: space-between;
+  margin: 1rem 0;
+}

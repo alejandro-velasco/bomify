@@ -91,6 +91,9 @@ type Posture struct {
 	// SuppressedTotal how many VEX does.
 	Severities      []SeverityCount
 	SuppressedTotal int
+	// Details are every vulnerability the reports find, one per affected
+	// package and scanner, each as the rule judges it, most severe first.
+	Details []Detail
 }
 
 // Evaluator judges packages' postures against a data directory's scan
@@ -240,11 +243,13 @@ func (e *Evaluator) evaluate(ctx context.Context, target oras.ReadOnlyTarget, pk
 
 	if !matched || !gate.CanFail() {
 		posture.Status = NoRule
+		posture.Details = details(reports, all, security.Evaluation{}, false)
 		return posture, nil
 	}
 	evaluation := gate.Evaluate(reports)
 	posture.Findings = evaluation.Findings
 	posture.Suppressed = evaluation.Suppressed
+	posture.Details = details(reports, all, evaluation, true)
 	skipped := make([]security.Skipped, 0, len(unscanned))
 	for _, component := range unscanned {
 		entry := security.Skipped{

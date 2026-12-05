@@ -29,7 +29,7 @@ var assets embed.FS
 
 // pageNames are the templates in templates/, each rendered inside
 // layout.html.
-var pageNames = []string{"index", "repository", "package", "error"}
+var pageNames = []string{"index", "repository", "package", "findings", "error"}
 
 // shortDigestLength is how many hex digits of a digest a page shows, the
 // whole digest being its title.
@@ -91,6 +91,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /r/{repository...}", s.repository)
 	mux.HandleFunc("GET /p/{ref...}", s.packagePage)
 	mux.HandleFunc("GET /download/{ref...}", s.download)
+	mux.HandleFunc("GET /findings/{ref...}", s.findings)
 	mux.HandleFunc("GET /healthz", healthz)
 	static, err := fs.Sub(assets, "static")
 	if err != nil {
@@ -368,6 +369,8 @@ var templateFuncs = template.FuncMap{
 	"shortDigest": shortDigest,
 	"created":     formatCreated,
 	"size":        formatSize,
+	"count":       formatCount,
+	"plural":      pluralize,
 }
 
 // sizeUnits are the binary units formatSize steps through.

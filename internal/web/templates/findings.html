@@ -1,0 +1,85 @@
+{{define "title"}}Findings · {{with .Package}}{{if .Name}}{{.Name}}{{if .Version}} {{.Version}}{{end}}{{else}}{{.Repository}}@{{shortDigest .Digest}}{{end}}{{end}}{{end}}
+
+{{define "content"}}
+{{with .Package}}
+<nav class="breadcrumbs"><a href="/">Repositories</a> / <a href="/r/{{.Repository}}">{{.Repository}}</a> / <a href="/p/{{.Ref}}">{{if .Name}}{{.Name}}{{if .Version}} {{.Version}}{{end}}{{else}}<code>{{shortDigest .Digest}}</code>{{end}}</a> / Findings</nav>
+<h1>Findings in {{if .Name}}{{.Name}}{{if .Version}} <span class="version">{{.Version}}</span>{{end}}{{else}}{{.Repository}}{{end}}</h1>
+{{end}}
+{{with .Posture}}
+<p><span class="badge status {{.Class}}">{{.Status}}</span> {{.Rule}}</p>
+{{if .Scan}}<p class="muted">{{.Scan}}</p>{{end}}
+{{end}}
+
+<form class="filters" method="get" action="{{.ResetURL}}">
+  {{if .Severities}}
+  <fieldset>
+    <legend>Severity</legend>
+    {{range .Severities}}<label class="check"><input type="checkbox" name="severity" value="{{.Value}}"{{if .Selected}} checked{{end}}> <span class="severity {{.Value}}">{{.Label}}</span> <span class="muted">{{count .Count}}</span></label>
+    {{end}}
+  </fieldset>
+  {{end}}
+  <label>Status
+    <select name="status">
+      <option value="">Any</option>
+      {{range .Statuses}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}} ({{count .Count}})</option>
+      {{end}}
+    </select>
+  </label>
+  <label>Tool
+    <select name="tool">
+      <option value="">Any</option>
+      {{range .Tools}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}} ({{count .Count}})</option>
+      {{end}}
+    </select>
+  </label>
+  <label>Component
+    <select name="component">
+      <option value="">Any</option>
+      {{range .Components}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}} ({{count .Count}})</option>
+      {{end}}
+    </select>
+  </label>
+  <label>Package type
+    <select name="type">
+      <option value="">Any</option>
+      {{range .Types}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}} ({{count .Count}})</option>
+      {{end}}
+    </select>
+  </label>
+  <label>Search
+    <input type="search" name="q" value="{{.Filter.Query}}" placeholder="ID or package">
+  </label>
+  <div class="actions">
+    <button type="submit">Filter</button>
+    <a href="{{.ResetURL}}">Reset</a>
+  </div>
+</form>
+
+<p class="muted">{{if .Matched}}Showing {{count .First}}–{{count .Last}} of {{plural .Matched "finding" "findings"}}{{if ne .Matched .Total}}, filtered from {{count .Total}}{{end}}.{{else}}No findings{{if .Total}} match the filter, of {{count .Total}}{{end}}.{{end}}</p>
+
+{{if .Rows}}
+<table class="findings">
+  <thead>
+    <tr><th scope="col">Vulnerability</th><th scope="col">Severity</th><th scope="col">Status</th><th scope="col">Component</th><th scope="col">Package</th><th scope="col">Fix</th><th scope="col">Tool</th></tr>
+  </thead>
+  <tbody>
+{{range .Rows}}    <tr>
+      <td>{{if .URL}}<a href="{{.URL}}">{{.ID}}</a>{{else}}{{.ID}}{{end}}</td>
+      <td><span class="severity {{.Severity}}">{{.Severity}}</span></td>
+      <td><span class="badge status {{.StatusClass}}">{{.Status}}</span>{{if .Statement}}<div class="muted small" title="{{.Source}}">{{.Statement}}</div>{{end}}</td>
+      <td>{{.Component}}</td>
+      <td>{{.Package}}{{if .PackageType}} <span class="platform">{{.PackageType}}</span>{{end}}</td>
+      <td class="small">{{if .Recommendation}}{{.Recommendation}}{{else}}<span class="muted">-</span>{{end}}</td>
+      <td>{{.Tool}}</td>
+    </tr>
+{{end}}  </tbody>
+</table>
+{{end}}
+
+{{if or .PreviousURL .NextURL}}
+<nav class="pages">
+  {{if .PreviousURL}}<a href="{{.PreviousURL}}">← Previous</a>{{end}}
+  {{if .NextURL}}<a href="{{.NextURL}}">Next →</a>{{end}}
+</nav>
+{{end}}
+{{end}}
