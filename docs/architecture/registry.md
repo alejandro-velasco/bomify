@@ -11,7 +11,7 @@ tag's repository (every type and annotation is listed in
 *Source: [`docs/diagrams/oci-artifact.mmd`](https://github.com/platform-tooling/bomify/blob/main/docs/diagrams/oci-artifact.mmd)*
 
 `push` plans each component first (`push.planComponent`), asking its
-plugin's `component pack` (`transfer.Options.Pack`, which `cmd` points at
+plugin's `component pack` (`transfer.Options.Pack`, which `cmd/bomify` points at
 `plugin.Pack`) for its kind's registry format, so pushing needs each
 component's plugin installed; a plugin binary component has none, and
 is packaged in bomify's format. A pack's artifact goes in as it is: its

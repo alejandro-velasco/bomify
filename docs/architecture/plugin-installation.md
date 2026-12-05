@@ -22,7 +22,7 @@ itself:
   pass are they renamed into `plugins/` and recorded in
   `installed.json`. Any failure installs nothing.
 
-Verification (`pluginInstallPolicy`, [`cmd/plugin.go`](https://github.com/platform-tooling/bomify/blob/main/cmd/plugin.go))
+Verification (`pluginInstallPolicy`, [`cmd/bomify/plugin.go`](https://github.com/platform-tooling/bomify/blob/main/cmd/bomify/plugin.go))
 fails closed: a package installs only if its signature verifies, against
 `--verify-option` (always with `bomify-plugin-sigstore`) or the matching
 trust rule, or if it's named by digest (`<name>@sha256:...`). bomify has

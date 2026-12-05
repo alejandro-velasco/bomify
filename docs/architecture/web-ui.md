@@ -1,9 +1,11 @@
 # Web UI
 
-`bomify serve` (`cmd/serve.go`) serves a read-only web UI over the
-registries `--registry` names: a registry, or a repository path in one. It's **experimental**: its flags,
-pages, and behavior may change in any release, without a major version.
-It's server-rendered from `internal/web`:
+`bomify-ui` (`cmd/bomify-ui`) serves a read-only web UI over the
+registries `--registry` names: a registry, or a repository path in one.
+It's **experimental**: its flags, pages, and behavior may change in any
+release, without a major version. It's a binary of its own, not a
+`bomify` command, so the CLI (`cmd/bomify`) carries neither it nor
+SQLite. It's server-rendered from `internal/web`:
 
 | Package | What it does |
 | --- | --- |
@@ -208,7 +210,7 @@ The cache keeps the most recently downloaded packages, up to
 `--cache-size`. Each package's directory has its own lock, held to read
 while its tarball streams, and to write while it's copied or removed, so
 a package being downloaded is never removed. `--cache-dir` defaults to
-`bomify/serve` in the user's cache directory, outside the data
+`bomify-ui` in the user's cache directory, outside the data
 directory.
 
 ## Pages

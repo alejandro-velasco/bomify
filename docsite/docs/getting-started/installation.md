@@ -12,6 +12,9 @@ bomify is a single static binary. Install it, then
 Each [release](https://github.com/platform-tooling/bomify/releases)
 publishes `bomify-<version>-<os>-<arch>` for Linux and macOS (amd64,
 arm64) and `bomify-<version>-windows-amd64.exe`, plus `checksums.txt`.
+Each also publishes `bomify-ui-<version>-<os>-<arch>[.exe]`, the
+[experimental web UI](../how-to/browsing-packages-in-a-web-ui.md),
+which installs the same way.
 
 ### Linux / macOS
 
@@ -60,7 +63,7 @@ Requires [Go](https://go.dev) (version in `go.mod`):
 
 ```sh
 git clone https://github.com/platform-tooling/bomify.git && cd bomify
-make build              # ./bin/bomify
+make build              # ./bin/bomify, and the web UI, ./bin/bomify-ui
 sudo make install-bin   # onto PATH
 bomify version
 ```

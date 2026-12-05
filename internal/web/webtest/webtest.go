@@ -1,5 +1,5 @@
 // Package webtest pushes bomify packages into an OCI image layout, for
-// the tests of bomify serve's web UI.
+// the tests of bomify-ui's web UI.
 package webtest
 
 import (

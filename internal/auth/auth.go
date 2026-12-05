@@ -1,5 +1,5 @@
 // Package auth is bomify's single, shared source of registry credentials
-// (see Store). cmd/push.go and cmd/pull.go use Client; see pkg/auth for
+// (see Store). cmd/bomify/push.go and cmd/bomify/pull.go use Client; see pkg/auth for
 // the Get/HelperFunc library plugins use to reach this same store,
 // importable from outside this module.
 package auth

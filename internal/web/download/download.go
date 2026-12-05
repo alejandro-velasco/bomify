@@ -1,4 +1,4 @@
-// Package download serves bomify serve's downloads: a whole package, as
+// Package download serves bomify-ui's downloads: a whole package, as
 // a tarball bomify load restores, or one of its components, as a gzipped
 // tarball of its files. Each is verified first, as bomify pull would
 // verify it.

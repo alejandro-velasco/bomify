@@ -58,10 +58,10 @@ written, and can still pull each part with its own tool.
   the platform runs needs bomify.
 - `bomify component list`/`pull` lists a package's components and pulls
   one, verified, into a directory, such as a model for a server to load.
-- `bomify serve` (experimental) serves a read-only web UI over your
-  registry: a search of its packages, and each one's components and pull
-  commands, whether it passes your security rules, who signed it, and
-  verified downloads.
+- `bomify-ui` (experimental), a binary of its own, serves a read-only
+  web UI over your registry: a search of its packages, and each one's
+  components and pull commands, whether it passes your security rules,
+  who signed it, and verified downloads.
 
 ![helm pull, docker pull, and modctl pulling the chart, the image, and the model from the package's registry](docsite/docs/assets/demo/pull.gif)
 
@@ -83,8 +83,8 @@ guaranteed to carry over.
 The [Renovate integration](https://platform-tooling.github.io/bomify/how-to/updating-a-composition-with-renovate/)
 (`renovate/bomify.json` and the `bomify/renovate` image) is
 experimental: it may change in any release. So is
-[`bomify serve`](docs/reference/bomify_serve.md), a web UI for browsing
-packages.
+[`bomify-ui`](docs/reference/bomify-ui.md), a web UI for browsing
+packages, released as a binary of its own.
 
 ## Build
 

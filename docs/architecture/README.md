@@ -35,7 +35,7 @@ are done by external `bomify-plugin-<kind>` binaries.
   pulled, save/load, and credentials.
 - [Registry format](registry-format.md): every media type and
   annotation bomify writes to a registry, and how they're versioned.
-- [Web UI](web-ui.md) (experimental): `bomify serve`, and how it judges
+- [Web UI](web-ui.md) (experimental): `bomify-ui`, and how it judges
   packages with the same code as `bomify pull`.
 
 Diagrams are rendered from the Mermaid sources in

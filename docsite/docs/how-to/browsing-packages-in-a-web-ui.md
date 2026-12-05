@@ -5,7 +5,7 @@ status: experimental
 
 # Browsing packages in a web UI
 
-`bomify serve` runs a read-only web UI over a registry, or part of one:
+`bomify-ui` runs a read-only web UI over a registry, or part of one:
 it searches every bomify package there, and for each, it shows:
 - its components, and the commands that pull each one, ready to copy;
 - whether it passes your security rules;
@@ -16,19 +16,24 @@ first. It judges everything with your data directory's own rules, as
 `bomify pull` would, so the UI and the CLI agree.
 
 !!! warning "Experimental"
-    `bomify serve` isn't part of what bomify keeps
+    `bomify-ui` isn't part of what bomify keeps
     [stable](https://github.com/platform-tooling/bomify#status): its
     flags, pages, and behavior may change in any release, without a
     major version.
 
 ## 1. Serve your registry
 
+`bomify-ui` is a binary of its own, beside `bomify`: each release
+publishes it for every platform bomify's published for, and
+[Installation](../getting-started/installation.md#download-a-release)
+covers downloading it.
+
 Name the registry it serves with `--registry`: a whole registry, or a
 repository path in one, such as a team's, serving every repository
 under it. It serves only those, and you can name several:
 
 ```sh
-bomify serve --registry registry.example.com/team
+bomify-ui --registry registry.example.com/team
 ```
 
 It assumes a [CNCF Distribution](https://distribution.github.io/distribution/)
@@ -53,11 +58,15 @@ fills in as it goes. It keeps what it finds in an index in
 `--cache-dir`, so a restart searches at once, and crawls again every
 `--crawl-interval` (30 minutes by default), reading only what's new.
 
-From the container image, which has every plugin installed:
+The bomify container image doesn't include it, but its plugins are
+what it needs to judge packages, so it runs in that image with the
+Linux binary mounted in:
 
 ```sh
-docker run --rm -p 8080:8080 ghcr.io/platform-tooling/bomify:<version> \
-  serve --registry registry.example.com/team
+docker run --rm -p 8080:8080 \
+  -v "$(pwd)/bomify-ui-<version>-linux-amd64:/usr/local/bin/bomify-ui:ro" \
+  --entrypoint bomify-ui ghcr.io/platform-tooling/bomify:<version> \
+  --registry registry.example.com/team
 ```
 
 ### See pushes as they happen
@@ -67,7 +76,7 @@ within seconds, have the registry tell the server: give the server a
 token in a file,
 
 ```sh
-bomify serve --registry registry.example.com/team --hook-token-file /run/secrets/hook-token
+bomify-ui --registry registry.example.com/team --hook-token-file /run/secrets/hook-token
 ```
 
 and add an endpoint to the registry's `config.yml` sending it:
@@ -75,8 +84,8 @@ and add an endpoint to the registry's `config.yml` sending it:
 ```yaml
 notifications:
   endpoints:
-    - name: bomify-serve
-      url: http://bomify-serve:8080/hooks/distribution
+    - name: bomify-ui
+      url: http://bomify-ui:8080/hooks/distribution
       headers:
         Authorization:
           - Bearer <the token>

@@ -1,6 +1,6 @@
 # Security scanning
 
-`bomify security scan <scanners> <tag>` (`cmd/security.go`), where
+`bomify security scan <scanners> <tag>` (`cmd/bomify/security.go`), where
 `<scanners>` is one scanner or several, comma-separated (e.g.
 `grype,trivy`):
 
@@ -63,7 +63,7 @@ scanners both report on a component is one finding: it fails at the
 highest severity any non-exempt report gives it, and is exempted only
 if VEX exempts it in every report of it.
 
-`bomify security scan` picks the gate (`cmd/scanning.go`, `gateFlags`):
+`bomify security scan` picks the gate (`cmd/bomify/scanning.go`, `gateFlags`):
 
 1. `--skip-gate`: nothing fails (warning if a rule would have).
 2. `--fail-on`, plus `--ignore` (which needs a severity in it). It

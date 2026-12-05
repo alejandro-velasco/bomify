@@ -1,4 +1,4 @@
-// Package web is bomify serve's web UI: a read-only, server-rendered view
+// Package web is bomify-ui's web UI: a read-only, server-rendered view
 // of the packages in the repositories it's given. It's experimental.
 package web
 

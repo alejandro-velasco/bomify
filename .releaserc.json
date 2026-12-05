@@ -19,11 +19,16 @@
         "successComment": false,
         "failComment": false,
         "assets": [
-          { "path": "dist/bomify-*-linux-amd64", "label": "Linux (amd64)" },
-          { "path": "dist/bomify-*-linux-arm64", "label": "Linux (arm64)" },
-          { "path": "dist/bomify-*-darwin-amd64", "label": "macOS (amd64)" },
-          { "path": "dist/bomify-*-darwin-arm64", "label": "macOS (arm64)" },
-          { "path": "dist/bomify-*-windows-amd64.exe", "label": "Windows (amd64)" },
+          { "path": "dist/bomify-[0-9]*-linux-amd64", "label": "Linux (amd64)" },
+          { "path": "dist/bomify-[0-9]*-linux-arm64", "label": "Linux (arm64)" },
+          { "path": "dist/bomify-[0-9]*-darwin-amd64", "label": "macOS (amd64)" },
+          { "path": "dist/bomify-[0-9]*-darwin-arm64", "label": "macOS (arm64)" },
+          { "path": "dist/bomify-[0-9]*-windows-amd64.exe", "label": "Windows (amd64)" },
+          { "path": "dist/bomify-ui-*-linux-amd64", "label": "Web UI, experimental: Linux (amd64)" },
+          { "path": "dist/bomify-ui-*-linux-arm64", "label": "Web UI, experimental: Linux (arm64)" },
+          { "path": "dist/bomify-ui-*-darwin-amd64", "label": "Web UI, experimental: macOS (amd64)" },
+          { "path": "dist/bomify-ui-*-darwin-arm64", "label": "Web UI, experimental: macOS (arm64)" },
+          { "path": "dist/bomify-ui-*-windows-amd64.exe", "label": "Web UI, experimental: Windows (amd64)" },
           { "path": "dist/checksums.txt", "label": "Checksums" }
         ]
       }
